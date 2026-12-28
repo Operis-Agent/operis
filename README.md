@@ -1,0 +1,63 @@
+# Operis
+
+패션 이커머스 프로모션의 성과를 매일 살펴보고, 이상이 보이면 AI가 원인을 조사해 마케터의 판단을 돕는 서비스. 지금은 설계 단계이고 코드는 뼈대만 있다.
+
+## 구조
+
+```text
+docs/                     기획서와 설계 문서
+server/src/operis/
+  api/                    화면과 쇼핑몰이 부르는 API (FastAPI)
+  worker/                 점검 worker와 AI worker
+  agent/                  원인 조사, 질의응답, 실험 설정안, 기록 초안, 답변 검사, AI 호출
+  data_access/            저장소 연결, 계산, AI가 쓰는 도구(tools)
+  rules/                  점검 표시, 알림, 권장의 판정
+  contracts/              서로 주고받는 값의 형식
+  ingestion/              사내 문서를 넣는 작업
+web/                      화면 (Next.js)
+```
+
+폴더마다 부르면 안 되는 것은 [시스템 구성](docs/common/system-architecture.md) 5절에 있다.
+
+## 실행
+
+[uv](https://docs.astral.sh/uv/)와 Node.js 22가 필요하다.
+
+```bash
+# API: http://localhost:8000/api/health
+cd server
+uv sync
+uv run uvicorn operis.api.main:app --reload
+
+# 화면: http://localhost:3000 (/api 요청은 위 API로 넘어간다)
+cd web
+npm install
+npm run dev
+```
+
+worker는 queue 라이브러리를 정한 뒤 연결한다. 지금 실행하면 안내 문구만 나오고 끝난다.
+
+## 검사
+
+코드를 올리기 전에 직접 실행한다.
+
+```bash
+cd server
+uv run ruff check . && uv run ruff format --check .
+uv run lint-imports    # 폴더끼리 부르는 규칙
+uv run pytest
+
+cd web
+npm run lint && npm run build
+```
+
+## 함께 작업하는 방법
+
+1. [설계 문서 안내](docs/README.md)에서 맡은 폴더를 확인한다.
+2. 브랜치, 커밋, 공통 설계를 바꾸는 순서는 [CLAUDE.md](CLAUDE.md)를 따른다.
+
+## 배포
+
+화면은 Vercel에 배포한다. Root Directory를 `web`으로 지정하고, API 주소가 생기면 환경 변수 `API_ORIGIN`에 넣는다. API, worker, 쇼핑몰은 AWS EC2 한 대에서 Docker Compose로 띄운다. 자세한 것은 [배포](docs/infra-api/deployment.md)에 있다.
+
+비밀번호, API 키, posong 데이터는 커밋하지 않는다.

@@ -1,0 +1,128 @@
+[project]
+name = "operis"
+version = "0.1.0"
+description = "Operis API와 worker"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi",
+    "langgraph",
+    "psycopg[binary]",
+    "sqlalchemy",
+    "uvicorn",
+]
+
+[dependency-groups]
+dev = [
+    "httpx",
+    "import-linter",
+    "pytest",
+    "ruff",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/operis"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+# 의존 규칙. 근거는 docs/common/system-architecture.md 5절이다.
+[tool.importlinter]
+root_package = "operis"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "api는 agent, worker, ingestion과 LLM을 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.api"]
+forbidden_modules = ["operis.agent", "operis.worker", "operis.ingestion", "langgraph"]
+
+[[tool.importlinter.contracts]]
+name = "worker는 api와 ingestion을 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.worker"]
+forbidden_modules = ["operis.api", "operis.ingestion"]
+
+[[tool.importlinter.contracts]]
+name = "agent는 api, worker, ingestion을 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.agent"]
+forbidden_modules = ["operis.api", "operis.worker", "operis.ingestion"]
+
+[[tool.importlinter.contracts]]
+name = "agent는 data_access.tools로만 데이터를 읽는다"
+type = "forbidden"
+source_modules = ["operis.agent"]
+forbidden_modules = [
+    "operis.data_access.posong",
+    "operis.data_access.documents",
+    "operis.data_access.operis_db",
+    "psycopg",
+    "sqlalchemy",
+]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "조사, 질의응답, 설정안, 기록 초안은 서로 부르지 않는다"
+type = "independence"
+modules = [
+    "operis.agent.investigation",
+    "operis.agent.chat",
+    "operis.agent.experiment_plan",
+    "operis.agent.record_draft",
+]
+
+[[tool.importlinter.contracts]]
+name = "data_access는 저장소와 contracts만 쓴다"
+type = "forbidden"
+source_modules = ["operis.data_access"]
+forbidden_modules = [
+    "operis.api",
+    "operis.worker",
+    "operis.agent",
+    "operis.ingestion",
+    "operis.rules",
+]
+
+[[tool.importlinter.contracts]]
+name = "rules는 저장소와 LLM을 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.rules"]
+forbidden_modules = [
+    "operis.api",
+    "operis.worker",
+    "operis.agent",
+    "operis.ingestion",
+    "operis.data_access",
+    "langgraph",
+    "psycopg",
+    "sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "contracts는 다른 모듈을 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.contracts"]
+forbidden_modules = [
+    "operis.api",
+    "operis.worker",
+    "operis.agent",
+    "operis.ingestion",
+    "operis.data_access",
+    "operis.rules",
+]
+
+[[tool.importlinter.contracts]]
+name = "ingestion은 api, worker, agent를 부르지 않는다"
+type = "forbidden"
+source_modules = ["operis.ingestion"]
+forbidden_modules = ["operis.api", "operis.worker", "operis.agent"]
