@@ -37,6 +37,8 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v2 · 2026.12.29 · 3절에 `sentences`와 `not_checked`인 조사를 저장하는 규칙, 글 칸을 만드는 방법, 같은 `job_id`의 줄이 여럿일 때 읽는 방법 추가
+
 계약 3 · v1 · 2026.12.29 · 필드 이름과 타입, 반대 근거와 확인된 문제의 모양, `unverified_reason`, `kind`, `job_id`, `conversation_id` 추가
 
 **2, 3절이 계약 3이다.** 표와 규칙은 네 명이 함께 정했다. [확정] 2026.12.29 바꾸는 규칙은 [업무 연결과 계약](../업무_연결과_계약.md) 5절을 따른다.
@@ -103,6 +105,7 @@
 | 부탁한 대화 | `conversation_id`. [조사 맡기기](../chat/chat-agent.md) 7절에서 받은 값 | 점검이 시작한 조사는 `null` | **새 칸** |
 | 앞선 조사와의 연결 | `prev_investigation_id` | 첫 조사는 `null` | 없음 |
 | 관측, 추정, 미확인 | `observed`, `inferred`, `unverified` (string) | `null` | 없음 |
+| 문장마다 붙은 근거 | `sentences`: 계약 4의 `{text, kind, refs}[]`. [답변 검사](../tools/answer-check.md)를 통과한 문장만 넣는다. 조사와 질문의 답에 모두 쓴다. [제안] | 끝나지 않았거나 실패했으면 `null` | **새 칸** |
 | 대응 방향 | `suggested_action`([조사 순서](flow.md) 5절의 네 가지), `suggested_action_text` | `null` | 없음 |
 | 멈춘 이유 | `stop_reason`: `explained`, `no_more_data`, `query_limit`, `failed` | 진행 중이면 `null` | 없음 |
 | 끝난 시각 | `finished_at` | 진행 중이면 `null` | 없음 |
@@ -117,7 +120,10 @@
 - **조회할 때마다** `investigation_queries`에 한 줄을 저장한다. 중간에 끊겨도 조회 기록이 남는다.
 - **끝나면** 원인 후보와 결론을 저장하고 `finished_at`과 `stop_reason`을 함께 채운다. DB는 두 칸이 함께 비거나 함께 차 있어야 저장한다.
 - **조사가 실패해도** `stop_reason`을 `failed`로 두고 `finished_at`을 채운다. 조회 기록은 남기고, 결론은 `null`, 후보는 `[]`로 둔다.
-- 프로세스가 꺼져 두 칸을 채우지 못한 조사를 누가 정리할지는 [조사 순서](flow.md) 6절에서 정한다.
+- **답변 검사를 하지 못한 조사도(`not_checked`) `failed`로 저장한다.** [확정] 2026.12.29 저장하는 모양은 위와 같다. 검사받지 않은 원인 후보와 결론은 남기지 않으므로 화면에는 '조사하지 못함'이 보이고, 대화 에이전트도 그 내용을 답에 쓰지 못한다.
+- **프로세스가 꺼져 두 칸을 채우지 못한 줄은** AI worker가 `failed`로 닫는다. 다시 실행되지 않은 줄과 질문에 답하던 줄도 닫는다. 방법은 [조사 순서](flow.md) 6절에 있다.
+- **같은 `job_id`의 줄이 여럿이면 가장 나중에 만든 줄이 그 작업의 결과다.** [제안] 2026.12.29 끊긴 줄을 닫고 새 줄을 넣는 것은 한 트랜잭션에서 한다. 그래서 읽는 쪽은 다시 실행 중인 작업을 '조사하지 못함'으로 보지 않는다.
+- **글 칸은 코드가 `sentences`로 만든다.** [제안] 2026.12.29 조사는 `kind`가 같은 문장을 이어 `observed`, `inferred`, `unverified`, `suggested_action_text`에 넣고, 질문의 답은 모든 문장을 차례로 이어 `answer_text`에 넣는다. 글 칸에도 답변 검사를 통과한 문장만 있으므로 어느 쪽을 읽어도 내용이 같다. 코드가 넣는 정해진 안내문은 `sentences`를 `null`로 둔다.
 
 ## 끝나는 기준
 
