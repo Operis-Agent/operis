@@ -31,7 +31,7 @@
 | ↳ 문장 | `text` | 글자 | 예 | - | 숫자와 낱말을 찾으려고 |
 | ↳ 종류 | `kind` | `observed`(관측), `inferred`(추정), `unverified`(미확인), `suggested_action`(대응 방향), `notice`(안내. "조사를 시작했습니다.") | 예 | - | 근거가 꼭 있어야 하는 문장을 가리려고. `observed`와 `inferred`는 `refs`가 비면 걸린다. |
 | ↳ 근거 | `refs` | {`query_no`, `row_key`} 목록 | 예 | `[]` 붙인 근거가 없음 | 숫자와 근거를 비교하려고. **답을 쓰는 AI가 붙인다.** 문서는 `row_key`에 조항 이름표(`POL-PROMO/v1.4/8/2`)를 넣고, 0건이 근거면 `row_key`는 `null`이다. |
-| ↳ 미확인인 이유 | `unverified_reason` | 계약 3([State](../investigation/state.md) 2절)과 같은 여섯 가지 | 아니요 | `null` 종류가 `unverified`가 아니거나, 볼 수 있는 도구가 없음 | 볼 수 있는 자료를 보지 않고 '미확인'으로 끝내지 못하게 하려고. 답을 쓰는 AI가 붙인다. [제안] |
+| ↳ 미확인인 이유 | `unverified_reason` | 계약 3([State](../investigation/state.md) 2절)과 같은 여섯 가지 | 아니요 | `null` 종류가 `unverified`가 아니거나, 볼 수 있는 도구가 없음 | 볼 수 있는 자료를 보지 않고 '미확인'으로 끝내지 못하게 하려고. 답을 쓰는 AI가 붙인다. `stopped_early`는 AI가 새로 고르지 않고, 코드가 `recorded_reasons`나 저장된 조사의 후보에 적어 둔 것만 옮긴다(3절). [제안] |
 | 이번에 조회한 목록과 결과 | `queries` | [계약 1](tools.md)의 목록 | 예 | `[]` 조회하지 않음 | 조회한 적이 있는지 보려고 |
 | 코드가 적어 둔 이유 | `recorded_reasons` | `query_limit`, `stopped_early`의 목록 | 아니요 | `[]` 둘 다 아님. `null` 다시 조회하지 않는 곳(설정안, 기록 초안)이라 이유가 비어도 보지 않음 | 횟수를 정말 다 썼는지, 조사가 정말 일찍 멈췄는지 맞춰 보려고. 부르는 쪽 코드가 넣는다. [제안] |
 | 묻는 사람의 직무 | `asker_role` | `promo_marketer`(프로모션 마케터), `next_promo_owner`(다음 행사 담당자), `marketing_lead`(마케팅팀장) | 아니요 | `null` 원인 조사. 마케터가 부탁한 조사도 `null`이다. 세 직무가 모두 볼 수 있는 문서만 쓴다. | 볼 수 있는 문서인지 보려고 |
