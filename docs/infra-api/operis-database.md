@@ -50,6 +50,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 대화 번호, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
 | 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 3-2 `answer_check_failures` |
 | AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 3-2 `experiment_plan_drafts` |
+| 승인할 때의 지표와 권장을 고르는 순서 | [실험 설정안](../chat/experiment-plan.md) | 3-1 `experiment_versions.decision_criteria` [제안] 2026.12.29 |
 | 기록 초안 | [기록 초안](../evaluation/record-draft.md) | 3-2 `record_drafts` |
 | 품절로 내린 상품과 시각(P-03) | [기록 초안](../evaluation/record-draft.md) | 3-2 `removed_products` |
 | 「대체 상품 확인 기록」을 옮긴 표 | [대안 상품](../tools/alternative-products.md) | 3-2 `substitute_confirmations` |
@@ -76,18 +77,21 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `investigations` | `kind` | `text` | 아니요 | `investigation`(조사), `chat_answer`(질문에 답한 기록) |
 | | `job_id` | `bigint` | 예 | queue를 거치지 않았으면 `null` |
 | | `conversation_id` | `bigint` | 예 | `conversations`를 가리킨다. 점검이 시작한 조사는 `null` |
-| | `sentences` | `jsonb` | 예 | 답변 검사를 통과한 문장. 계약 4의 `{text, kind, refs}[]`. 끝나지 않았거나 실패했으면 `null` |
+| | `sentences` | `jsonb` | 예 | 답변 검사를 통과한 문장. 계약 4의 `{text, kind, refs, unverified_reason}[]`. 끝나지 않았거나 실패했으면 `null` |
 | `investigation_queries` | `duration_ms` | `integer` | 아니요 | 0 이상. 다시 시도한 시간까지 더한다. 추가만 되는 테이블이라 조회 결과와 함께 한 번에 넣는다. |
 | `investigation_hypotheses` | `expected` | `text` | 아니요 | 자료를 보기 전에 적은 예상 |
 | | `evidence` | `text`에서 `jsonb`로 | 아니요 | `{refs, note}` |
 | | `counter_evidence` | `jsonb` | 아니요 | `{result, refs, note}` |
 | | `confirmed_issues` | `jsonb` | 아니요 | `{issue_type, product_code, refs}[]`. 없으면 `[]` |
 | | `unverified_reason` | `text` | 예 | 계약 3의 여섯 값. `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
+| `experiment_versions` | `decision_criteria` | `jsonb` | 승인 전에만 | `{metrics, rules}`. `metrics`는 판정에 쓰는 지표의 목록이고 이름은 `daily_check_metrics.metric`과 같다(`promo`, `total`, `nonpromo`). `rules`는 [종료 후 권장](../data-dashboard/final-recommendation.md) 1절의 순서를 차례로 적은 글 목록이다. 코드가 승인할 때 넣는다. |
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
 - **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
+- **`decision_criteria`에는 다른 칸에 없는 기준만 넣는다.** [제안] 2026.12.29 95% 신뢰구간(`confidence_bps`), 알림까지 이어지는 3일(`alert_streak_days`), 배정 비율의 0.1%(`srm_rule`), 필요한 고객 수의 80%(`power_bps`)는 `experiment_versions`에 이미 칸이 있다. 두 곳에 두면 값이 서로 달라질 수 있다. 기준을 보여줄 때는 이 칸들과 함께 읽는다.
+- **이미 승인된 실험의 `decision_criteria`는 칸을 더할 때 기본값으로 채운다.** [제안] 2026.12.29 승인한 판은 DB가 고치지 못하게 막아 나중에 넣을 수 없다. 채운 뒤 기본값을 지우고, 승인했으면 비울 수 없다는 조건을 건다. 시연 DB '자기잠식 의심'의 사본에서 이 순서로 되는 것을 확인했다.
 - **`collection_day_coverage`는 그룹마다 한 줄을 둔다.** 이미 있는 줄은 A와 B 두 줄로 나눈다. `both`는 저장하지 않고, 빠진 시간이 같으면 도구가 `both`로 합친다. 이 테이블을 읽는 조회문은 그룹까지 맞춰야 같은 날을 두 번 세지 않는다.
 
 ### 3-2. 새 테이블
