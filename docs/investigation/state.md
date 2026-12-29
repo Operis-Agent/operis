@@ -50,6 +50,8 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v3 · 2026.12.29 · `issue_type`에 `price_change` 추가
+
 계약 3 · v2 · 2026.12.29 · 3절에 `sentences`와 `not_checked`인 조사를 저장하는 규칙, 글 칸을 만드는 방법, 같은 `job_id`의 줄이 여럿일 때 읽는 방법 추가
 
 계약 3 · v1 · 2026.12.29 · 필드 이름과 타입, 반대 근거와 확인된 문제의 모양, `unverified_reason`, `kind`, `job_id`, `conversation_id` 추가
@@ -72,7 +74,7 @@
 | 반대 근거 | `counter_evidence` | `{result, refs, note}` | 예상과 다른 것. `result`는 `found`(찾음), `not_found`(찾아보았는데 없음), `not_checked`(찾지 않음) | `result`는 `not_checked` |
 | 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
 
-- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `other_promo`(다른 행사) 가운데 하나다. **앞의 세 가지만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`, `low_stock`, `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
 
 **조회 한 번**
 
