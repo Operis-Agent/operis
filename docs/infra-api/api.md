@@ -273,8 +273,15 @@
 | 넣는 값 | 고칠 내용 |
 | 돌려주는 값 | '접수됨'과 작업 번호 |
 | 막는 때 | 승인한 뒤, 글이 빔, 고객 번호가 있음([설정안](../chat/experiment-plan.md) 6절) |
-| 읽거나 저장하는 곳 | queue에 설정안 고치기를 넣는다. 요청한 글과 AI의 제안은 AI worker가 `experiment_plan_drafts`에 넣는다. 제안을 `experiment_versions`와 `experiment_products`에 옮기는 쪽과 때는 [채우기] |
+| 읽거나 저장하는 곳 | queue에 설정안 고치기를 넣는다. 요청한 글과 AI의 제안은 AI worker가 `experiment_plan_drafts`에 넣는다. 제안을 설정안에 넣는 방법은 이 카드 아래에 있다. |
 | 두 번 누르면 | 같은 글이 끝나지 않았으면 그 작업 번호를 돌려준다(2절). 다른 글이면 [채우기] |
+
+**AI의 제안을 설정안에 넣기** [제안] 2026.12.29 AI worker는 제안만 저장하고, `experiment_versions`와 `experiment_products`는 API만 고친다([Operis DB](operis-database.md) 2절).
+
+- 작업이 끝나면 화면이 설정안을 다시 불러온다(`GET /api/campaigns/{code}/plan`). 아직 넣지 않은 제안이 있으면 API가 먼저 넣고 돌려준다. 등록한 뒤 AI가 처음 쓴 제안도 같다.
+- 이미 승인했으면 넣지 않고 알린다([등록](registration.md) 4절).
+- AI가 고친 항목만 넣는다. 나머지는 마케터가 정한 지금 값을 그대로 둔다([설정안](../chat/experiment-plan.md) 6절).
+- 칸 두 개가 더 필요하다. [가정] 조사팀에 부탁한다. `experiment_plan_drafts.changes`(`jsonb`)에는 AI가 고친 항목과 값을 넣는다. 첫 제안은 `null`이고 모든 항목을 넣는다. `experiment_versions.applied_draft_no`(`integer`)에는 마지막으로 넣은 제안의 번호를 적는다. 아직 넣은 것이 없으면 `null`이다.
 
 **카드 · 설정안 승인** [제안] 2026.12.29
 
