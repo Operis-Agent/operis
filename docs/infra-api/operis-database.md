@@ -69,7 +69,9 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
 - `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
 - **걸린 시간을 재거나 앞뒤를 가리는 칸에는 실제 시각을 넣는다.** 시연에서 기준 시각을 고정하면 `experiment.clock()`이 늘 같은 값을 주기 때문이다. `runs`의 `queued_at`, `started_at`, `ended_at`과 `conversations.last_viewed_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
-- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. `document_chunks`, `substitute_confirmations`, `users`는 비어 있으므로 내용도 다시 넣는다. 화면의 [되돌리기]가 모든 상황을 함께 되돌리므로 상황별 DB 5개에 모두 넣는다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
+- **AI의 읽기 전용 계정(`AI_DB_URL`)에는 도구가 읽는 새 테이블을 읽을 권한만 준다.** [제안] 2026.12.29 `experiment_version_promotions`, `experiment_plan_drafts`, `substitute_confirmations`, `document_chunks`다. 빠지면 도구가 '권한 없음'을 돌려준다. 비밀번호가 든 `users`와, 볼 수 없는 문서의 내용이 들어 있을 수 있는 `answer_check_failures`에는 주지 않는다. 도구가 읽는 새 테이블이 늘면 권한도 함께 더한다.
+- **시연 DB에는 이 절의 변경을 처음 상태의 덤프를 만들 때 한 번만 적용한다.** [제안] 2026.12.29 받은 덤프에는 새 칸과 새 테이블이 없다. 이 절을 적용하고 `document_chunks`, `substitute_confirmations`, `users`의 내용까지 넣은 덤프를 상황마다 하나씩 만들어 둔다. 되돌릴 때는 만들어 둔 덤프만 다시 넣고 이 절을 다시 적용하지 않는다. 이 절의 칸이나 테이블이 바뀌면 덤프를 다시 만든다. 순서는 [배포](deployment.md) 5절에 있다.
+- **시험용 사본은 처음 상태의 덤프로 만들지 않는다.** [제안] 2026.12.29 미리 저장한 조사가 들어 있어 남은 의문이 문제 풀이에 섞인다. 받은 덤프에 이 절의 변경을 적용하고, 도구가 읽는 `document_chunks`와 `substitute_confirmations`의 내용까지만 넣는다([시험 문제](../evaluation/test-cases.md) 3절).
 
 ### 3-1. 이미 있는 테이블에 더할 칸
 
@@ -185,6 +187,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 - **조사 업무의 줄은 API가 만든다.** [제안] 2026.12.29 조사를 접수할 때 줄이 없으면 만든다. 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만든다. 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
 
+- **채팅 목록은 지금 보고 있는 상황의 DB에서만 읽는다.** [제안] 2026.12.29 다섯 DB의 목록을 합치지 않는다. 홈은 상황을 고르지 않으므로 `posong_demo_offset`의 목록이다. `conversation_id`는 DB마다 겹칠 수 있어 화면과 API는 늘 상황 이름과 함께 쓴다([배포](deployment.md) 5절).
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
 - **조사 업무(`experiment_id`가 있는 줄)는 대외비가 들어도 목록에서 가리지 않는다.** [제안] 2026.12.29 여러 사람이 함께 쓰는 줄이라, 통째로 가리면 마케팅팀장이 알림이 뜬 조사를 볼 수 없다. 대신 `confidential_docs`에 보는 사람이 볼 수 없는 문서가 든 질문과 답만 가린다([보안](../common/security.md) 1절). 가린 질문과 답은 API가 화면에 내보내지 않고, 그 사람이 이어서 물을 때 AI에게 주는 앞 대화에도 넣지 않는다. 다른 대화는 보안 1절대로 통째로 가린다.
 
@@ -255,6 +258,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `role` | `text` | 아니요 | `promo_marketer`, `next_promo_owner`, `marketing_lead`(계약 4의 `asker_role`) |
 | `password_hash` | `text` | 아니요 | 비밀번호를 그대로 저장하지 않는다. |
 
+- **로그인할 때는 `posong_demo_offset`의 `users`만 읽는다.** [제안] 2026.12.29 상황을 바꿔도 다시 로그인하지 않는다. 다른 상황의 DB에 저장하는 `asked_by`와 `created_by`에도 이 `user_id`를 넣는다([배포](deployment.md) 5절).
+
 ## 4. 고치지 않는 기록
 
 - 앞선 점검, 판단, 결정은 지우지 않고 추가한다.
@@ -277,6 +282,5 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 ## 아직 정하지 않은 것
 
-- [ ] 대화와 계정을 어느 DB에서 읽을지. 상황별 DB 5개에 따로 생겨서, 다른 상황에서 물은 대화가 홈의 채팅 목록에 보이지 않고 `conversation_id`도 DB마다 겹친다. 계정을 한 곳에서만 읽을지, 채팅 목록이 다섯 DB를 합칠지 보고 있는 상황의 것만 보일지 정한다. (팀, [배포](deployment.md) 5절)
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
 - [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
