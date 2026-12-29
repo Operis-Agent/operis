@@ -279,7 +279,7 @@
 
 ## 아직 정하지 않은 것
 
-- [ ] 질문 하나에 조회할 횟수 (혼자)
+- [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
 - [ ] `[채우기]`로 남은 칸 (혼자)
 - [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
 - [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
