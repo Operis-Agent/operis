@@ -45,7 +45,7 @@
 - `job`: `investigation` 조사, `chat` 대화, `experiment_plan` 설정안, `record_draft` 기록 초안, `auto_scoring` 자동 채점
 - `result`: `done` 끝남, `failed` 실패
 - 시각은 두 가지다. `as_of`는 시연 속의 **기준 시각**, 나머지 세 개는 걸린 시간을 재는 **실제 시각**이다. 섞지 않는다. 실제 시각에는 DB의 `experiment.clock()`을 쓰지 않는다. 시연 속 시각이 들어간다.
-- `runs`는 AI worker만 쓴다([Operis DB](../infra-api/operis-database.md) 2절). `queued_at`은 API나 점검 worker가 queue에 넣은 시각을 옮겨 적는다. 그 시각을 넘겨받는 방법은 [확인 필요] 이슈 #5
+- `runs`는 AI worker만 쓴다([Operis DB](../infra-api/operis-database.md) 2절). `queued_at`은 queue 라이브러리가 남긴 시각을 옮겨 적는다. 그래서 계약 6에 칸을 더하지 않는다. [제안] 후보인 Procrastinate가 아닌 라이브러리로 정해지면 다시 본다(이슈 #5).
 
 **AI를 부를 때마다 한 줄: `calls`**
 
@@ -71,7 +71,7 @@
 - **다시 부른 호출도 한 줄씩 남긴다.** 계약 2가 돌려주는 토큰과 시간은 다시 부른 것까지 더한 합계이고, 여기에는 한 번씩의 값을 적는다.
 - **보낸 글과 받은 글은 모두 Operis DB에 남긴다.** 고객별 기록은 넣지 않는다(P-72).
 
-**도구를 부른 기록**은 `investigation_queries`에 있다. 걸린 시간도 그 테이블의 `duration_ms`(정수, 밀리초)에 남긴다. 실행 기록에 도구 표를 따로 만들지 않는다.
+**도구를 부른 기록**은 `investigation_queries`에 있다. 걸린 시간도 그 테이블의 `duration_ms`(정수, 밀리초)에 남긴다. 다시 시도했으면 그 시간까지 더한 값이다([제안] 이슈 #5). 실행 기록에 도구 표를 따로 만들지 않는다.
 
 ## 2. Langfuse Cloud로 보기
 
