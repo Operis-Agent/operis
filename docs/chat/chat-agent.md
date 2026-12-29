@@ -62,6 +62,11 @@
 | Q7 | 이 상품은 왜 비교 상품이야? | 저장된 설정안의 이유 | 없음 | 이유를 새로 짓지 않는다. |
 | Q8 | 1월 25일 오후에 홈 배너로 몇 명 들어왔어? (답할 수 없는 질문) | 상세 조회와 유입 경로 [제안] | 없음 | 도구가 '누락'을 돌려주면 더 찾지 않는다. 확인할 수 없다고 답하고 빠진 구간을 적는다. 0명이라고 말하지 않는다. |
 
+- **Q2에서 상품을 볼 기회가 줄었는지는 조사와 같은 기준으로 답한다**([조사 순서](../investigation/flow.md) 3절). [제안] 2026.12.29
+  - 하루치가 아니라 시작일부터 물은 기간의 마지막 날까지 쌓인 값으로 본다. 하루치는 우연히 흔들린다.
+  - 마지막 날의 조회 기록이 빠졌으면(`gaps`) 판정이 있어도 쓰지 않고 '미확인'으로 답한다. 그 전날까지의 값은 날짜를 밝혀 참고로만 보여주고, 그 값으로 줄었다고 결론 내리지 않는다. [예시] "비교 니트를 볼 기회가 줄었는지는 25일 기록이 일부 빠져 확인하지 못했습니다."
+  - 앞선 날의 기록만 빠졌으면 판정을 쓰고, 빠진 구간을 함께 밝힌다.
+
 ## 3. 더 찾을지 판단하기 [제안]
 
 ```text
@@ -117,7 +122,7 @@
 
 **AI가 응답하지 않아 답하지 못했을 때** [제안] 2026.12.29 (issue 6)
 
-[AI를 부르는 코드](../investigation/ai-client.md)가 다시 부른 뒤에도 `status`가 `ok`가 아닐 때다(계약 2). 질문을 읽다가 멈췄든 답을 쓰다가 멈췄든 같다.
+[AI를 부르는 코드](../investigation/ai-client.md)가 다시 부른 뒤에도 `status`가 `ok`가 아닐 때다(계약 2). 질문을 읽다가 멈췄든 답을 쓰다가 멈췄든 같다. 답은 썼지만 [답변 검사](../tools/answer-check.md)가 검사하지 못했을 때(`not_checked`, 계약 4)도 같다.
 
 - **보여줄 말은 한 가지다.** `timeout`, `unavailable`, `rate_limited`, `refused`, `invalid_format` 가운데 무엇이든 아래 말을 보여준다. AI가 쓰는 말이 아니라 코드가 넣는 정해진 말이다.
 
@@ -127,7 +132,7 @@
 - "근거를 찾지 못했다"(P-55)와 섞지 않는다. 찾아봤는데 없는 것이 아니라 답을 만들지 못한 것이다.
 - 멈추기 전에 조회한 값이 있어도 보여주지 않는다. 답변 검사를 거치지 않은 값이다.
 - 마지막 문장은 N-06에 기댄다. AI가 응답하지 못해도 대시보드, 점검, 알림은 계속된다.
-- **저장한다.** 질문과 물은 사람은 그대로 남기고 `answer_text`는 null로 둔다. '답하지 못함' 표시는 실패한 조사와 같이 `stop_reason`을 `failed`로 둔다([State](../investigation/state.md)).
+- **저장한다.** 질문과 물은 사람은 그대로 남기고 `answer_text`는 null로 둔다. '답하지 못함' 표시는 실패한 조사와 같이 `stop_reason`을 `failed`로 두고 `finished_at`을 함께 채운다([State](../investigation/state.md) 3절).
 - **말 아래에 [다시 시도] 단추를 둔다.** 누르면 같은 질문을 새 질문으로 다시 보낸다. 답하지 못한 기록은 지우지 않는다.
 - 코드가 알아서 다시 묻지는 않는다. 다시 부르기는 AI를 부르는 코드가 이미 했다.
 - [다시 시도] 단추는 화면 문서에 아직 없다. [화면](../data-dashboard/screens.md)을 확인하는 사람에게 알린다.
@@ -148,12 +153,16 @@
 | 진행 중 | 조사는 있고 `finished_at`이 비어 있다. | "아침 조사가 아직 진행 중입니다. 지금 확인한 것만 말씀드리면, 비교 니트의 품절은 없었습니다." [예시] |
 | 조사하지 못함 | `stop_reason`이 `failed`다. | [채우기] |
 
+- **상태는 `kind`가 `investigation`인 줄로만 본다.** 질문에 답한 기록(`chat_answer`)도 같은 `investigations`에 들어간다. 함께 보면 지금 답하고 있는 질문이 '진행 중인 조사'로 잡혀 "다시 조사해 줘"가 막힌다(7절 `already_running`). [제안] 2026.12.29
+- `job_id`가 같은 조사가 여럿이면 가장 나중에 만든 줄로 상태를 본다. 끊긴 조사를 다시 실행하면 앞 줄은 `failed`로 닫히고 새 줄이 생기기 때문이다([State](../investigation/state.md) 3절). [제안] 2026.12.29
 - 조사 중이라고 먼저 밝히고, 대화 에이전트가 **직접 조회한 것만** 답한다. 조사가 끝날 때까지 기다리게 하지 않는다.
 - 끝나지 않은 조사의 원인 후보는 답에 쓰지 않는다. 뒤에 제외될 수 있다.
 - 원인을 물었는데 조회한 것만으로 모자라면 그 부분은 '미확인'으로 두고, 조사가 끝나면 결과를 볼 수 있다고 안내한다.
 - 조사하는 동안에도 질문은 바로 처리된다. AI worker가 작업을 둘 이상 동시에 처리하기 때문이다([시스템 구성](../common/system-architecture.md) 2절).
 
 ## 7. 조사 부탁하기 [확정] D53
+
+계약 6 · v2 · 2026.12.29 · 번호와 사용자의 형식을 적음
 
 계약 6 · v1 · 2026.12.29 · `conversation_id` 칸 추가, 필드 이름을 영어로 적음, 점검한 날이 없으면 `declined`
 
@@ -183,11 +192,11 @@
 
 | 칸 | 필드 | 타입 | 필수 | 값이 없을 때 | [예시] |
 |---|---|---|---|---|---|
-| 실험 | `experiment_id` | 실험 번호. [확인 필요] `experiments`의 키를 따른다. | 예 | 비지 않는다. | 겨울 니트 실험 |
+| 실험 | `experiment_id` | 실험 번호(`bigint`) | 예 | 비지 않는다. | 겨울 니트 실험 |
 | 가장 최근에 점검한 날 | `target_date` | 날짜 | 예 | 비지 않는다. 점검한 날이 없으면 queue에 넣지 않는다. | `2027-01-27` |
 | 마케터의 말 | `request_text` | 글 | 아니요 | 점검 worker가 넣은 작업은 null | "검색 쪽을 더 봐 줘" |
-| 부탁한 사람 | `requested_by` | 사용자. [확인 필요] `investigations.asked_by`를 따른다. | 아니요 | 점검 worker가 넣은 작업은 null | 프로모션 마케터 |
-| 부탁한 대화 | `conversation_id` | 대화 번호. [확인 필요] | 아니요 | 점검 worker가 넣은 작업은 null | - |
+| 부탁한 사람 | `requested_by` | 사용자(`text`). `investigations.asked_by`와 같은 값 | 아니요 | 점검 worker가 넣은 작업은 null | 프로모션 마케터 |
+| 부탁한 대화 | `conversation_id` | 대화 번호(`bigint`) | 아니요 | 점검 worker가 넣은 작업은 null | - |
 
 - `conversation_id`는 새로 더한 다섯 번째 칸이다.
 - `request_text`와 `requested_by`는 둘 다 null이거나 둘 다 값이 있다.
@@ -210,7 +219,7 @@
 |---|---|---|---|---|---|
 | 조회 번호 | `query_no` | 계약 1의 `query_no`와 같다. | 예 | 비지 않는다. | 5 |
 | 접수 상태 | `receipt_status` | `accepted` \| `already_running` \| `declined` \| `enqueue_failed` | 예 | 비지 않는다. | `accepted` |
-| 작업 번호 | `job_id` | queue가 만든 값. [확인 필요] queue 라이브러리를 따른다. | 아니요 | queue에 넣지 않았으면 null | 31 |
+| 작업 번호 | `job_id` | queue가 만든 번호(`bigint`). [확인 필요] queue 라이브러리를 정한 뒤 한 번 더 확인한다. | 아니요 | queue에 넣지 않았으면 null | 31 |
 | 대상 | `target` | `{experiment_id, target_date}` | 예 | `target_date`는 `no_check`일 때만 null [제안] | 겨울 니트 실험, `2027-01-27` |
 | 이유 | `reason` | 아래 표의 값 | 아니요 | `accepted`면 null | `no_check` |
 
@@ -250,22 +259,22 @@
 
 ## 저장할 것
 
-| 저장할 것 | 이미 있는 칸 |
+| 저장할 것 | 넣을 칸 |
 |---|---|
 | 질문, 물은 사람, 답변, 이어받은 값, 대외비 표시 | `investigations`의 `question_text`, `asked_by`, `answer_text`, `context`, `contains_confidential`, `confidential_docs` |
+| 답의 문장마다 붙은 종류와 근거 | `investigations.sentences`. AI가 쓴 답은 [답변 검사](../tools/answer-check.md)를 통과한 문장을 `{text, kind, refs}`로 넣는다. 코드가 넣는 정해진 말(5절)은 null로 둔다. [제안] 2026.12.29 ([State](../investigation/state.md) 3절) |
 | 조회한 자료 | `investigation_queries` |
-| 여러 질문을 한 대화로 묶는 번호 `conversation_id` | 없음. queue에 넣는 값으로는 정했다(7절). 저장할 칸은 [제안] |
-| 부탁한 조사의 queue 작업 번호 `job_id` | 없음. `investigations.job_id`를 더한다. [확정] 2026.12.29 |
-| 부탁받은 조사인지, 어느 대화에서 부탁했는지 | 부탁한 대화는 `conversation_id`에 적는다. [채우기] `investigations`에 부탁한 말과 사람을 적을 칸은 있다. 질문에 답한 기록과 구분할 방법이 필요하다. |
-| 끝낸 업무 표시. 화면의 '업무 완료로 표시'(화면설계서 10.1) | 없음 |
-| 답하지 못한 질문. 다음에 만들 도구를 정할 때 쓴다(예전 설계 3.3-1). | 없음 |
-| AI가 응답하지 않아 답하지 못한 질문의 표시(5절) | `answer_text`는 null, `stop_reason`은 `failed` [제안] |
+| 여러 질문을 한 대화로 묶는 번호 `conversation_id` | `investigations.conversation_id` [확정] 2026.12.29. 대화 하나는 새 테이블 `conversations`의 한 줄이다. [제안] ([Operis DB](../infra-api/operis-database.md) 3절) |
+| 부탁한 조사의 queue 작업 번호 `job_id` | `investigations.job_id` [확정] 2026.12.29 |
+| 부탁받은 조사인지, 어느 대화에서 부탁했는지 | 부탁한 대화는 `conversation_id`에 적는다. 점검이 시작한 조사는 null이다. 부탁한 말과 사람을 적을 칸은 `investigations`에 이미 있다. 질문에 답한 기록과는 `kind`로 구분한다. 조사는 `investigation`, 질문에 답한 기록은 `chat_answer`다. [확정] 2026.12.29 |
+| 끝낸 업무 표시. 화면의 '업무 완료로 표시'(화면설계서 10.1) | `conversations.completed_at` [제안] |
+| '할 일 남음' 점을 켜고 끌 때 쓰는, 대화를 마지막으로 본 시각(7절) | `conversations.last_viewed_at` [제안] |
+| 답하지 못한 질문. 다음에 만들 도구를 정할 때 쓴다(예전 설계 3.3-1). | 새 칸을 만들지 않고 `stop_reason`을 `no_more_data`로 둔다. 관측을 하나도 쓰지 못하고 볼 자료가 없다고만 답한 질문에 쓴다. 일부라도 답했으면 `explained`로 두고 못 본 부분은 미확인에 적는다. 도구가 없어서인지 기록이 빠져서인지는 질문 글을 읽어 가른다. [제안] 2026.12.29 |
+| AI가 응답하지 않아 답하지 못한 질문의 표시(5절) | `answer_text`는 null, `stop_reason`은 `failed`이고 `finished_at`을 함께 채운다. [제안] |
 
 ## 아직 정하지 않은 것
 
 - [ ] 질문 하나에 조회할 횟수 (혼자)
 - [ ] `[채우기]`로 남은 칸 (혼자)
-- [ ] 질문 기록에도 `stop_reason: failed`를 쓸 수 있는지(5절). 조사 흐름 담당과 맞춘다.
-- [ ] 답변 검사가 검사하지 못했을 때(`not_checked`)도 5절의 말을 쓸지. 도구와 안전장치 담당이 정한다.
-- [ ] 7절에서 [확인 필요]로 둔 타입: `experiment_id`, `requested_by`, `conversation_id`, `job_id`. [Operis DB](../infra-api/operis-database.md) 3절에서 정해지면 옮긴다.
+- [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
 - [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
