@@ -20,3 +20,4 @@ __pycache__/
 *.sql
 *.sql.gz
 *.dump
+*.zip
