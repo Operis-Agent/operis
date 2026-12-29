@@ -82,7 +82,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | | `evidence` | `text`에서 `jsonb`로 | 아니요 | `{refs, note}` |
 | | `counter_evidence` | `jsonb` | 아니요 | `{result, refs, note}` |
 | | `confirmed_issues` | `jsonb` | 아니요 | `{issue_type, product_code, refs}[]`. 없으면 `[]` |
-| | `unverified_reason` | `text` | 예 | 계약 3의 다섯 값. `status`가 `unverified`가 아니면 `null` |
+| | `unverified_reason` | `text` | 예 | 계약 3의 여섯 값. `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
