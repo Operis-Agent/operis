@@ -233,7 +233,11 @@
 - **상품 번호가 나오면 이름도 준다.** `confirmed_issues`에 든 상품과 `plan`의 비교 상품을 `product_names`에 넣는다. 없으면 AI가 번호로 답하거나 이름을 지어낸다. [제안] 2026.12.29
 - 돌려줄 조사가 없으면 `status: ok`, `rows: []`이고, 진행 중인지, 조사하지 못했는지, 조사할 신호가 없던 날인지를 `next_action`에 적는다. 답은 위 표를 따른다.
 - **행사가 끝나기 전에는 `criteria`에 지금 값을 맞춰 '확대'나 '기존안 유지'를 권하지 않는다.** 권장은 종료 후에 정한다(기획서 4-5). 기준이 무엇인지와 지금 값만 알려 준다. 종료일까지 배너를 그대로 두자고 하는 것(5절 Q4)은 이 권장이 아니므로 말해도 된다.
-- `daily_check_metrics`와 `daily_checks`의 칸 이름은 [확인 필요] 시연 DB로 확인한다.
+- **`metrics`와 `criteria`의 값을 읽는 칸** (2026.12.29 실험과 검증 담당이 시연 DB로 확인)
+  - `daily_check_metrics`: `metric`(`promo`, `nonpromo`, `total`)과 `scope`(`day`, `cumulative`)로 줄을 고르고 `a_value`, `b_value`, `diff`, `ci_low`, `ci_high`를 읽는다. 돌려줄 때 `nonpromo`는 `non_promo`, `total`은 `all`, `day`는 `daily`로 바꾼다.
+  - `daily_checks`: 고객 수 `n_a`, `n_b`와 뺀 날짜 `excluded_dates`
+  - 판정을 저장하는 칸은 없다. 95% 구간이 모두 0보다 작으면 `decreased`, 모두 0보다 크면 `increased`, 나머지는 `no_clear_diff`로 코드가 정한다([지표](../data-dashboard/metrics.md) 3절).
+  - 두 테이블은 시연 DB에서 비어 있다. 카드의 '맞는지 확인할 값'은 점검을 돌린 뒤에 맞춰 본다.
 - 조회 횟수 12번에 넣는다(3절).
 
 ## 7. 조사 부탁하기 [확정] D53
@@ -362,6 +366,5 @@
 ## 아직 정하지 않은 것
 
 - [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
-- [ ] 시연 DB로 확인할 것: `daily_check_metrics`와 `daily_checks`의 칸 이름(6절) (혼자)
 - [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
 - [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
