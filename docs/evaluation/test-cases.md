@@ -102,7 +102,7 @@
 | 정할 것 | 적는 법 |
 |---|---|
 | 사본을 두는 곳과 이름 | 실험과 검증 담당 컴퓨터의 PostgreSQL. 연습 문제는 `practice_01`, 고장은 `fault_01`처럼 짓는다. 숨긴 문제의 DB와 심는 스크립트는 만든 사람만 가지고 있는다. [제안] |
-| 사본을 만드는 법 | 받은 덤프를 한 번 넣고 [Operis DB](../infra-api/operis-database.md) 3절의 변경을 적용한 DB를 `CREATE DATABASE practice_01 TEMPLATE posong_demo_growth`로 복사한다. 하나에 몇 초 걸린다(2026.12.29 확인). 덤프는 16판이고 17판에도 오류 없이 들어갔다. |
+| 사본을 만드는 법 | 받은 덤프를 한 번 넣고 [Operis DB](../infra-api/operis-database.md) 3절의 변경, 문서 조각, 「대체 상품 확인 기록」(`substitute_confirmations`)까지 넣은 DB를 `CREATE DATABASE practice_01 TEMPLATE posong_demo_growth`로 복사한다. 시연을 되돌릴 때 쓰는 처음 상태의 덤프([배포](../infra-api/deployment.md) 5절)는 쓰지 않는다. 미리 저장한 조사가 들어 있어 풀이에 섞인다. 하나에 몇 초 걸린다(2026.12.29 확인). 덤프는 16판이고 17판에도 오류 없이 들어갔다. |
 | 심을 때 고치는 테이블 | 행동은 `customer_events`, 가격은 `catalog.sku_prices`, 다른 행사는 `marketing`의 테이블 다섯 개. 결제액은 `oms.orders`의 고객만 다른 그룹 고객으로 바꾼다. 주문을 지우지 않으므로 환불, 할인, 재고 기록이 끊기지 않는다. 품절은 `wms.stockout_periods`와 재고 테이블 세 개를 함께 고치고, 그 옵션이 팔리지 않은 때를 고른다. 빠진 기록은 행동 기록을 지우고 `collection_day_coverage`에도 적는다. [제안] |
 | 심는 방법 | SQL 파일 하나로 남겨 언제 돌려도 같은 행이 바뀌게 한다. 연습 문제의 파일은 [practice](practice/) 폴더에 있다. 고를 행은 `md5(event_key)` 순서로 정한다. `customer_events`는 고칠 수 없게 막혀 있으므로 사본에서만 트리거를 잠깐 끄고, 고친 뒤 다시 켠다. |
 | 되돌리는 방법 | 되돌리지 않는다. 사본을 지우고 새로 만든다. [제안] |
