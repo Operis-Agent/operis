@@ -196,11 +196,13 @@
 | `GET /api/conversations/{conversation_id}` | 질문과 답. 답의 문장마다 종류와 근거, 펼쳐 볼 계산 내역, 문서 조항, 과거 기록. 부탁한 조사의 결과. 끝나지 않은 질문의 글과 작업 번호. 볼 수 없는 문서를 인용한 질문과 답은 가렸다는 표시만 준다. | `investigations`, `investigation_queries`, 아직 시작하지 않은 질문은 queue |
 | `GET /api/jobs/{job_id}/events` | 2절의 `stage`와 `source`. 볼 수 없는 대화의 작업이면 404 | PostgreSQL의 알림(2절) |
 | `GET /api/campaigns/{code}/history` | 줄마다 시각, 무엇, 누가, 내용. 등록, AI 설정안, 수정 요청, 승인과 취소, 시작, 알림, 판단, 조건이 바뀜, 상품 문제, 최종 결정을 시각 순서로 준다. | `decision_timeline`, `removed_products`, `experiments`, `experiment_versions`, `experiment_plan_drafts`, `daily_checks` |
-| `GET /api/campaigns/{code}/assets` | 저장할 자료마다 종류, 상품, 저장했는지, 글, 이미지를 볼 주소. 저장할 수와 저장한 수. 이미지를 보여주는 방법은 [채우기] | `record_assets`, S3 |
+| `GET /api/campaigns/{code}/assets` | 저장할 자료마다 종류, 상품, 저장했는지, 글, 이미지를 볼 주소. 저장할 수와 저장한 수. 이미지의 주소는 이 표 아래를 따른다. | `record_assets`, S3 |
 | `GET /api/records` | Operis로 실험한 캠페인마다 기록의 상태(작성 전, 초안, 확인함, 저장됨), 기간, 쓴 날, 전체 상품의 차이와 판정, AI 권장, 최종 결정. 2026년의 기록 두 건은 지난 기록에만 나온다(화면설계서 8.1, 9.1). | `record_drafts`, `promotion_records`, `decisions` |
 | `GET /api/campaigns/{code}/record` | 기록의 상태와 집계 시각, [기록 초안](../evaluation/record-draft.md) 1절의 모든 항목, 채우지 못한 이유, 마케터가 고쳤는지, 뺀 날, 고객별 기록을 지우는 날. 아직 쓰지 못했으면 빠진 기록 | `record_drafts`나 `promotion_records`, `record_assets`, `decisions`, `excluded_days`, `removed_products` |
 | `GET /api/past-records` | 최종 결정까지 저장한 기록마다 행사 이름, 기간, 구좌, 상품군, 할인율, 고객 수, 세 지표, AI 권장, 최종 결정과 이유, 저장한 자료. 이번 행사와 같은 조건과 다른 조건. 없는 값은 `null`이고 화면이 '기록 없음'으로 보여준다. | `promotion_records`, `decisions`, `record_assets` |
 | `GET /api/demo/reset` | 되돌리는 중, 끝남, 멈춤 가운데 하나. 멈췄으면 어느 순서에서 멈췄는지 | API가 가진 상태. 되돌리는 동안에는 DB를 읽을 수 없어 DB에 두지 않는다. 되돌리는 동안에도 이 요청은 받는다. |
+
+**이미지는 잠깐만 열리는 주소로 준다.** [제안] 2026.12.29 S3는 공개하지 않으므로([배포](deployment.md) 1절) API가 로그인을 확인한 뒤 10분 동안만 열리는 주소를 만든다. 주소가 새어 나가도 곧 열리지 않는다. Operis 화면에 보이는 배너 이미지도 같다. 10분은 재어 본 값이 아니라 시작값이다.
 
 **카드 · 로그인** [제안] 2026.12.29
 
