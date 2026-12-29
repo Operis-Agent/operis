@@ -253,12 +253,13 @@
 | 저장할 것 | 이미 있는 칸 |
 |---|---|
 | 질문, 물은 사람, 답변, 이어받은 값, 대외비 표시 | `investigations`의 `question_text`, `asked_by`, `answer_text`, `context`, `contains_confidential`, `confidential_docs` |
+| 답의 문장마다 붙은 종류와 근거 | `investigations.sentences`. AI가 쓴 답은 [답변 검사](../tools/answer-check.md)를 통과한 문장을 `{text, kind, refs}`로 넣는다. 코드가 넣는 정해진 말(5절)은 null로 둔다. [제안] 2026.12.29 [가정] 계약 3 v2([State](../investigation/state.md) 3절)가 `main`에 합쳐지면 뗀다. |
 | 조회한 자료 | `investigation_queries` |
 | 여러 질문을 한 대화로 묶는 번호 `conversation_id` | 없음. queue에 넣는 값으로는 정했다(7절). 저장할 칸은 [제안] |
 | 부탁한 조사의 queue 작업 번호 `job_id` | 없음. `investigations.job_id`를 더한다. [확정] 2026.12.29 |
 | 부탁받은 조사인지, 어느 대화에서 부탁했는지 | 부탁한 대화는 `conversation_id`에 적는다. [채우기] `investigations`에 부탁한 말과 사람을 적을 칸은 있다. 질문에 답한 기록과 구분할 방법이 필요하다. |
 | 끝낸 업무 표시. 화면의 '업무 완료로 표시'(화면설계서 10.1) | 없음 |
-| 답하지 못한 질문. 다음에 만들 도구를 정할 때 쓴다(예전 설계 3.3-1). | 없음 |
+| 답하지 못한 질문. 다음에 만들 도구를 정할 때 쓴다(예전 설계 3.3-1). | 새 칸을 만들지 않고 `stop_reason`을 `no_more_data`로 둔다. 관측을 하나도 쓰지 못하고 볼 자료가 없다고만 답한 질문에 쓴다. 일부라도 답했으면 `explained`로 두고 못 본 부분은 미확인에 적는다. 도구가 없어서인지 기록이 빠져서인지는 질문 글을 읽어 가른다. [제안] 2026.12.29 |
 | AI가 응답하지 않아 답하지 못한 질문의 표시(5절) | `answer_text`는 null, `stop_reason`은 `failed` [제안] |
 
 ## 아직 정하지 않은 것
