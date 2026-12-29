@@ -34,7 +34,7 @@
 | `next_query` | 다음에 볼 자료와 이유 | `{name, params, reason}`(계약 2의 `tool_call`) | 3. 볼 자료와 이유 고르기 | 덮어쓰기 | 넘기지 않음 |
 | `missing_checks` | 품절, 가격 변경, 다른 행사 가운데 아직 안 본 것 | 목록(후보 번호) | 7. 빠뜨린 것 확인하기 | 덮어쓰기 | 넘기지 않음 |
 | `stop_reason` | 멈춘 이유. 계속 조사하면 `null` | 글자(3절의 네 값) | 5·6, 코드(횟수를 다 썼거나 실패했을 때) | 덮어쓰기 | 넘기지 않음 |
-| `sentences` | 관측, 추정, 미확인, 대응 방향의 문장 | 목록(계약 4의 `{text, kind, refs}`) | 9. 결과 쓰기, 10. 답변 검사와 저장 | 덮어쓰기 | 넘기지 않음 |
+| `sentences` | 관측, 추정, 미확인, 대응 방향의 문장 | 목록(계약 4의 `{text, kind, refs, unverified_reason}`) | 9. 결과 쓰기, 10. 답변 검사와 저장 | 덮어쓰기 | 넘기지 않음 |
 | `suggested_action` | 고른 대응 방향 | 글자([조사 순서](flow.md) 5절의 네 값) | 9. 결과 쓰기(코드가 고름) | 덮어쓰기 | 넘기지 않음 |
 | `check_failures` | 답변 검사에서 걸린 문장과 고친 결과 | 목록([Operis DB](../infra-api/operis-database.md) `answer_check_failures`) | 10. 답변 검사와 저장 | 이어 붙이기 | 넘기지 않음 |
 
@@ -49,6 +49,8 @@
 '넘김'으로 적은 값은 앞 조사가 저장한 곳에서 다시 읽는다. LangGraph의 기억에만 두면 다음 날 사라질 수 있다.
 
 ## 2. 목록에 들어가는 한 칸의 모양
+
+계약 3 · v5 · 2026.12.29 · 3절 `sentences`의 문장에 계약 4 v2의 `unverified_reason` 추가. 바뀌거나 빠진 칸은 없음
 
 계약 3 · v4 · 2026.12.29 · `price_error`를 행사 상품에만 쓰도록 기준을 고침
 
@@ -165,7 +167,7 @@
 | 부탁한 대화 | `conversation_id`. [조사 맡기기](../chat/chat-agent.md) 7절에서 받은 값 | 점검이 시작한 조사는 `null` | **새 칸** |
 | 앞선 조사와의 연결 | `prev_investigation_id` | 첫 조사는 `null` | 없음 |
 | 관측, 추정, 미확인 | `observed`, `inferred`, `unverified` (string) | `null` | 없음 |
-| 문장마다 붙은 근거 | `sentences`: 계약 4의 `{text, kind, refs}[]`. [답변 검사](../tools/answer-check.md)를 통과한 문장만 넣는다. 조사와 질문의 답에 모두 쓴다. [제안] | 끝나지 않았거나 실패했으면 `null` | **새 칸** |
+| 문장마다 붙은 근거 | `sentences`: 계약 4의 `{text, kind, refs, unverified_reason}[]`. [답변 검사](../tools/answer-check.md)를 통과한 문장만 넣는다. 조사와 질문의 답에 모두 쓴다. [제안] | 끝나지 않았거나 실패했으면 `null` | **새 칸** |
 | 대응 방향 | `suggested_action`([조사 순서](flow.md) 5절의 네 가지), `suggested_action_text` | `null` | 없음 |
 | 멈춘 이유 | `stop_reason`: `explained`, `no_more_data`, `query_limit`, `failed` | 진행 중이면 `null` | 없음 |
 | 끝난 시각 | `finished_at` | 진행 중이면 `null` | 없음 |
