@@ -119,6 +119,8 @@
 - **검사를 통과하기 전의 답은 보내지 않는다.** 단계만 알리고, 답은 저장된 뒤 화면이 가져간다.
 - **AI worker가 단계가 바뀔 때마다 PostgreSQL의 알림(`NOTIFY`)으로 알리고, API가 받아 화면에 보낸다.** 작업 번호, 단계, 자료 이름만 담는다. 이미 쓰는 DB의 기능이라 서버나 테이블을 더하지 않는다. 상황마다 DB가 다르므로 API는 그 작업이 든 DB의 알림을 듣는다.
 - `queued`는 API가 작업을 넣은 뒤 스스로 보낸다. AI worker가 꺼져 있어도 화면은 기다리는 중임을 안다.
+- **연결하기 전에 끝난 작업도 알린다.** 알림은 듣고 있지 않으면 사라진다. 그래서 API는 알림을 듣기 시작한 다음, DB와 queue에서 지금 상태를 읽어 먼저 보낸다. 아직 시작하지 않았으면 `queued`, 이미 끝났으면 `done`이나 `failed`다. 진행 중이면 단계를 저장해 두지 않으므로 다음에 바뀌는 단계부터 보낸다. 먼저 읽고 나중에 들으면 그 사이에 끝난 것을 놓친다.
+- `done`은 결과를 저장하는 트랜잭션 안에서 보낸다. 커밋해야 전달되므로 화면이 결과보다 먼저 알림을 받지 않는다. 다른 단계는 트랜잭션 밖에서 바로 보낸다(조사 흐름 담당이 정함).
 - 끊기지 않게 보내는 신호의 간격은 [배포](deployment.md) 1절에 있다.
 
 ## 3. API 목록
@@ -194,7 +196,7 @@
 | `GET /api/campaigns/{code}/investigations/{investigation_id}` | 그날까지 쌓인 세 지표의 차이와 판정. 조사한 과정, 관측, 추정, 찾아본 과거 사례, 미확인, 대응 방향. 원인 후보마다 상태, 근거, 본 자료와 고른 이유. 대안 상품 후보마다 가격, 사이즈별 재고, MD가 확인했는지, 뺀 상품이면 이유. 문장마다 붙은 조회 내역과 계산 내역 | `daily_check_metrics`, `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates` |
 | `GET /api/conversations` | 대화마다 번호, 제목, 처음 물은 말, 날짜, 완료했는지, '할 일 남음' 점. 볼 수 없는 대화는 뺀다. | `conversations` 가운데 `kind`가 `task`인 줄. 알림이 뜬 실험의 조사 업무가 없으면 만든다([Operis DB](operis-database.md) 3절). |
 | `GET /api/conversations/{conversation_id}` | 제목, 시작한 날, 완료했는지. 질문과 답. 답마다 이어받은 캠페인, 그룹, 기간과 찾아본 자료의 순서. 답의 문장마다 종류와 근거, 펼쳐 볼 계산 내역, 문서 조항, 과거 기록. 부탁한 조사의 결과. 끝나지 않은 질문의 글과 작업 번호. 볼 수 없는 문서를 인용한 질문과 답은 가렸다는 표시만 준다. | `conversations`, `investigations`(이어받은 값은 `context`), `investigation_queries`, 아직 시작하지 않은 질문은 queue |
-| `GET /api/jobs/{job_id}/events` | 2절의 `stage`와 `source`. 볼 수 없는 대화의 작업이면 404 | PostgreSQL의 알림(2절) |
+| `GET /api/jobs/{job_id}/events` | 2절의 `stage`와 `source`. 볼 수 없는 대화의 작업이면 404 | PostgreSQL의 알림. 연결하면 DB와 queue에서 지금 상태를 먼저 읽는다(2절). |
 | `GET /api/campaigns/{code}/history` | 줄마다 시각, 무엇, 누가, 내용. 등록, AI 설정안, 수정 요청, 승인과 취소, 시작, 알림과 그때의 AI 제안, 판단, 조건이 바뀜, 상품 문제, 최종 결정을 시각 순서로 준다. | `decision_timeline`, `removed_products`, `experiments`, `experiment_versions`, `experiment_plan_drafts`, `daily_checks`, `investigations` |
 | `GET /api/campaigns/{code}/assets` | 저장할 자료마다 종류, 상품, 배너, 저장했는지, 글, 이미지를 볼 주소. 저장할 수와 저장한 수. 배너 문구는 A와 B를 모두 저장해야 하나로 센다. 이미지의 주소는 이 표 아래를 따른다. | `record_assets`, S3 |
 | `GET /api/records` | Operis로 실험한 캠페인마다 기록의 상태(작성 전, 초안, 확인함, 저장됨), 기간, 쓴 날, 전체 상품의 차이와 판정, AI 권장, 최종 결정. 2026년의 기록 두 건은 지난 기록에만 나온다(화면설계서 8.1, 9.1). | `record_drafts`, `promotion_records`, `decisions` |
