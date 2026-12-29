@@ -37,14 +37,15 @@
 | 이어진 조사나 질문의 번호 | `investigation_id` | 정수 | 아니요 | 이어진 조사나 질문이 없으면 `null` | AI worker | 조사 내용과 잇기 |
 | 하는 일 | `job` | 아래 값 | 예 | - | AI worker | 나눠 보기 |
 | 기준 시각 | `as_of` | 시각 | 예 | - | AI worker | 같은 조건으로 다시 돌리기 |
-| queue에 넣은 시각 | `queued_at` | 시각 | 아니요 | queue를 거치지 않으면 `null` | API, 점검 worker | [답변 속도](load-test.md) 1절 |
+| queue에 넣은 시각 | `queued_at` | 시각 | 아니요 | queue를 거치지 않으면 `null` | AI worker | [답변 속도](load-test.md) 1절 |
 | 시작한 시각 | `started_at` | 시각 | 아니요 | 아직이면 `null` | AI worker | 위와 같음 |
 | 끝난 시각 | `ended_at` | 시각 | 아니요 | 아직이면 `null` | AI worker | 위와 같음 |
 | 결과 | `result` | 아래 값 | 아니요 | 실행 중이면 `null` | AI worker | 실패를 따로 보기 |
 
 - `job`: `investigation` 조사, `chat` 대화, `experiment_plan` 설정안, `record_draft` 기록 초안, `auto_scoring` 자동 채점
 - `result`: `done` 끝남, `failed` 실패
-- 시각은 두 가지다. `as_of`는 시연 속의 **기준 시각**, 나머지 세 개는 걸린 시간을 재는 **실제 시각**이다. 섞지 않는다.
+- 시각은 두 가지다. `as_of`는 시연 속의 **기준 시각**, 나머지 세 개는 걸린 시간을 재는 **실제 시각**이다. 섞지 않는다. 실제 시각에는 DB의 `experiment.clock()`을 쓰지 않는다. 시연 속 시각이 들어간다.
+- `runs`는 AI worker만 쓴다([Operis DB](../infra-api/operis-database.md) 2절). `queued_at`은 API나 점검 worker가 queue에 넣은 시각을 옮겨 적는다. 그 시각을 넘겨받는 방법은 [확인 필요] 이슈 #5
 
 **AI를 부를 때마다 한 줄: `calls`**
 
