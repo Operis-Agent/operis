@@ -86,7 +86,7 @@
 | 저장하면 | 이력에 한 줄이 생기고, 행사가 끝난 뒤 기록에 상품과 시각이 보인다([기록 초안](../evaluation/record-draft.md) 1절). 점검, 알림, 끝난 뒤의 권장은 바뀌지 않는다. |
 
 - Operis가 가격을 고치거나 상품을 내리지 않는다(N-08). 서비스 밖에서 한 일을 적기만 한다.
-- [확인 필요] 품절로 내린 상품은 `removed_products`에 따로 저장된다([Operis DB](../infra-api/operis-database.md) 3절). 이력에 함께 보이려면 이력이 이 테이블도 읽어야 한다.
+- **이력은 `decision_timeline`과 `removed_products`를 함께 읽어 시각 순서로 보여준다.** [제안] 2026.12.29 품절로 내린 상품은 `removed_products`에 따로 저장되고([Operis DB](../infra-api/operis-database.md) 3절), `decision_timeline`은 `decisions`의 줄만 보여준다(실험과 검증 담당이 시연 DB로 확인). API가 둘을 합치므로 뷰는 고치지 않는다.
 
 ### AI 설정안의 빈칸과 고친 내용 [제안] 2026.12.29
 
