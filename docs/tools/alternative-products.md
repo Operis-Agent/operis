@@ -104,6 +104,7 @@ data_access 상품의 값을 읽음 → agent 둘을 이음 → rules 조건 6�
 
 - 이미 있는 `alternative_candidates`로 된다: `problem_product_id`, `problem_type`, `candidate_product_id`, `is_excluded`, `reason`, `md_confirmed`, `unit_price`, `stock_by_size`, `checked_at`(계약 1의 `as_of`)
 - 조건마다의 결과(`conditions`)를 둘 칸은 이 테이블에 없다. 도구 결과를 그대로 두는 `investigation_queries.result`에 남는다.
+- **후보가 0개인 까닭은 이 테이블만으로 알 수 없다.** 찾아보지 않았을 때, 맞는 상품이 없을 때, 조회하지 못했을 때가 모두 0개다. `investigation_queries`에 `alternative_products` 조회가 없으면 찾아보지 않은 것이다. 있으면 그 상품의 마지막 조회를 본다. `result`의 `status`가 `ok`이면 맞는 상품이 없는 것이고, 아니면 확인하지 못한 것이다. [제안]
 - 「대체 상품 확인 기록」을 옮긴 표. 새 테이블이 필요하다([Operis DB](../infra-api/operis-database.md) 3절).
 
 ## 아직 정하지 않은 것
