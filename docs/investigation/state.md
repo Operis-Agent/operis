@@ -23,19 +23,34 @@
 
 | 이름 | 뜻 | 형식 | 채우는 단계 | 바뀌는 방법 | 다음 조사로 넘기나 |
 |---|---|---|---|---|---|
-| `open_questions` [예시] | 남은 의문. "1.25 13:00~16:30의 유입을 모름" | 목록 | 9. 결과 쓰기 | 덮어쓰기 | 넘김 |
-| [채우기] | 점검 결과(날짜, 표시, 차이, 이어진 날수) | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 원인 후보와 상태(남김, 제외, 미확인) | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 조회한 목록(도구, 조건, 이유, 결과) | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 다음에 볼 자료와 이유 | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 쓴 조회 횟수 | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 멈춘 이유 | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 관측, 추정, 미확인, 대응 방향 | [채우기] | [채우기] | [채우기] | [채우기] |
-| [채우기] | 답변 검사에서 걸린 문장과 고친 결과 | [채우기] | [채우기] | [채우기] | [채우기] |
+| `experiment_id`, `investigation_id`, `run_id` | 어느 실험, 어느 조사, 어느 실행인지 | 숫자 | 1. 시작 자료 읽기 | 바뀌지 않음 | 넘기지 않음 |
+| `as_of` | 기준 시각. 도구를 부를 때마다 넘긴다. | 날짜 | 1. 시작 자료 읽기 | 바뀌지 않음 | 넘기지 않음 |
+| `starts_at` | 실험 시작일. 쌓인 조회 수를 물을 때 쓴다. | 날짜 | 1. 시작 자료 읽기 | 바뀌지 않음 | 넘기지 않음 |
+| `check` | 점검 결과. 날짜, 표시, 이어진 날수, 뺀 날짜, 하루 차이, 쌓인 차이와 신뢰구간 | `daily_checks` 한 줄과 `daily_check_metrics`의 줄 | 1. 시작 자료 읽기 | 바뀌지 않음 | 넘기지 않음 |
+| `request_text` | 마케터가 부탁한 말. 점검이 시작했으면 `null` | 글자 | 1. 시작 자료 읽기 | 바뀌지 않음 | 넘기지 않음 |
+| `open_questions` | 남은 의문. [예시] "1.25 13:00~16:30의 유입을 모름" | 목록 | 1. 앞 조사의 것을 읽음, 9. 결과 쓰기에서 새로 씀 | 덮어쓰기 | 넘김(`investigations.carryover`) |
+| `hypotheses` | 원인 후보와 상태(남김, 제외, 미확인) | 목록(2절 '원인 후보 한 개') | 2, 5·6, 7, 8 | 덮어쓰기 | 넘기지 않음 |
+| `queries` | 조회한 목록. 도구, 조건, 이유, **도구가 돌려준 값 그대로** | 목록(2절 '조회 한 번') | 1, 4, 10(다시 조회할 때) | 이어 붙이기 | 넘기지 않음 |
+| `next_query` | 다음에 볼 자료와 이유 | `{name, params, reason}`(계약 2의 `tool_call`) | 3. 볼 자료와 이유 고르기 | 덮어쓰기 | 넘기지 않음 |
+| `missing_checks` | 품절, 가격 변경, 다른 행사 가운데 아직 안 본 것 | 목록(후보 번호) | 7. 빠뜨린 것 확인하기 | 덮어쓰기 | 넘기지 않음 |
+| `stop_reason` | 멈춘 이유. 계속 조사하면 `null` | 글자(3절의 네 값) | 5·6, 코드(횟수를 다 썼거나 실패했을 때) | 덮어쓰기 | 넘기지 않음 |
+| `sentences` | 관측, 추정, 미확인, 대응 방향의 문장 | 목록(계약 4의 `{text, kind, refs}`) | 9. 결과 쓰기, 10. 답변 검사와 저장 | 덮어쓰기 | 넘기지 않음 |
+| `suggested_action` | 고른 대응 방향 | 글자([조사 순서](flow.md) 5절의 네 값) | 9. 결과 쓰기(코드가 고름) | 덮어쓰기 | 넘기지 않음 |
+| `check_failures` | 답변 검사에서 걸린 문장과 고친 결과 | 목록([Operis DB](../infra-api/operis-database.md) `answer_check_failures`) | 10. 답변 검사와 저장 | 이어 붙이기 | 넘기지 않음 |
+
+이름과 형식은 모두 [제안] 2026.12.29이다.
+
+- **AI를 부를 때는 `queries`의 결과를 줄이지 않고 모두 넣는다.** 숫자, 판정, `gaps`가 요약하다가 사라지지 않게 하려는 것이다. 돌려 봐서 너무 길면 앞의 조회만 요약하는 방법으로 바꾼다. 토큰 수는 아직 재지 않았다.
+- **많이 줄어든 상품은 1번에서 코드가 '상품별 결제액' 도구로 조회한다.** 비행사 상품과 비교 상품을 한 번씩, 모두 두 번이다. `queries`에 넣어야 답의 근거(`refs`)로 가리킬 수 있다. 조회 횟수 12번에도 넣는다.
+- **조회 횟수는 따로 두지 않는다.** `queries`의 길이가 쓴 횟수다. 두 곳에 적으면 어긋날 수 있다.
+- **`open_questions`는 저장할 때 한 줄에 하나씩 이어 적는다.** `carryover`가 글(`text`) 칸이기 때문이다.
+- **`expected`는 처음 적은 글을 지킨다.** 5·6번에서 AI가 후보 목록을 새로 돌려줘도, 이미 있던 후보의 `expected`는 코드가 처음 값으로 되돌린다. 자료를 본 뒤 예상을 바꾸지 못하게 하려는 것이다.
 
 '넘김'으로 적은 값은 앞 조사가 저장한 곳에서 다시 읽는다. LangGraph의 기억에만 두면 다음 날 사라질 수 있다.
 
 ## 2. 목록에 들어가는 한 칸의 모양
+
+계약 3 · v3 · 2026.12.29 · `issue_type`에 `price_change`, `unverified_reason`에 `stopped_early` 추가, `price_error`와 `price_change`를 가르는 기준과 조회 기간을 저장하는 시각을 적음
 
 계약 3 · v2 · 2026.12.29 · 3절에 `sentences`와 `not_checked`인 조사를 저장하는 규칙, 글 칸을 만드는 방법, 같은 `job_id`의 줄이 여럿일 때 읽는 방법 추가
 
@@ -45,7 +60,7 @@
 
 - **키는 늘 모두 둔다.** `null`은 모르거나 해당 없음, `[]`는 없음, `0`은 실제 0이다.
 - 상품은 `PRD-00163` 같은 `product_code`로 적고, 저장할 때 코드가 DB의 `product_id`로 바꾼다. 시각은 ISO 8601 `+09:00`으로 적는다.
-- **`refs`는 조회 결과의 한 줄을 가리킨다.** `[{query_no, row_key}]`이고, `query_no`는 `investigation_queries.seq_no`와 같은 값이다. 이번 조사 안에서만 유일하다. 결과가 0건이면 `row_key`는 `null`이다.
+- **`refs`는 조회 결과의 한 줄을 가리킨다.** `[{query_no, row_key}]`이고, `query_no`는 `investigation_queries.seq_no`와 같은 값이다. 이번 조사 안에서만 유일하다. 결과가 0건이면 `row_key`는 `null`이다. 재고처럼 문제가 없어도 상품마다 줄을 주는 도구는 0건이 아니므로 그 상품 줄을 적는다.
 
 **원인 후보 한 개**
 
@@ -54,12 +69,13 @@
 | 번호와 이름 | `hypothesis_code`, `label` | string | 같은 후보를 다음 날에도 같은 번호로 부른다. [예시] `exposure_drop` 볼 기회 감소 | 없을 수 없음 |
 | 예상 | `expected` | string | 맞다면 보일 것. **자료를 보기 전에** 적는다. [확정] 같이 볼 것 2번 | 없을 수 없음 |
 | 상태 | `status` | `kept`, `excluded`, `unverified` | **A그룹만 줄어든 이유로 볼 수 있는지.** 남김, 제외, 미확인 | 없을 수 없음 |
-| 미확인인 이유 | `unverified_reason` | `query_failed`, `missing`, `low_count`, `permission_denied`, `query_limit` | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀. 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. | `status`가 `unverified`가 아니면 `null` |
+| 미확인인 이유 | `unverified_reason` | `query_failed`, `missing`, `low_count`, `permission_denied`, `query_limit`, `stopped_early` | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀, 조사가 일찍 멈춤([조사 순서](flow.md) 4절). 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. `stopped_early`는 [제안] 2026.12.29이다. | `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
 | 근거 | `evidence` | `{refs, note}` | 가리키는 줄과 한 문장 | `refs`는 `[]` |
 | 반대 근거 | `counter_evidence` | `{result, refs, note}` | 예상과 다른 것. `result`는 `found`(찾음), `not_found`(찾아보았는데 없음), `not_checked`(찾지 않음) | `result`는 `not_checked` |
 | 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
 
-- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `other_promo`(다른 행사) 가운데 하나다. **앞의 세 가지만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`, `low_stock`, `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- **`price_error`와 `price_change`는 코드가 가른다.** [제안] 2026.12.29 할인율이 승인할 때 정한 값과 다르면 `price_error`, 할인 전 가격이 바뀌었으면 `price_change`다. 할인율을 일부러 바꾸면 그날부터 점검이 멈추므로(P-05), 조사에서 보이는 다른 할인율은 실수일 가능성이 크다. 할인 전 가격을 잘못 입력한 것은 도구로 알 수 없어 `price_change`로 남는다.
 
 **조회 한 번**
 
@@ -67,7 +83,7 @@
 |---|---|---|---|---|
 | 순서 | `seq_no` | integer | 몇 번째 조회인지. 조회 번호와 같다. | 없을 수 없음 |
 | 도구와 조건 | `source`, `params` | string, object | [도구](../tools/tools.md) 2절의 이름과 조건 | 조건이 없으면 `{}` |
-| 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간 | 기간이 없는 도구는 `null` |
+| 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간. 도구는 날짜로 받고 끝일도 넣어 센다. 저장할 때는 시작일 0시와 **끝일 다음 날 0시**를 넣고, 끝 시각은 기간에 들어가지 않는다. [예시] 1.21~1.27은 `2027-01-21T00:00:00+09:00`, `2027-01-28T00:00:00+09:00`. `experiment_versions.ends_at`과 같은 방법이다. `params`에는 도구에 넣은 날짜를 그대로 둔다. [제안] 2026.12.29 | 기간이 없는 도구는 `null` |
 | 고른 이유 | `selection_reason` | string | 왜 이 자료를 골랐는지 | 빈 문자열도 오류 |
 | 결과 | `result` | 계약 1 전체 | 도구가 돌려준 값 그대로. 답변 검사가 이 값과 숫자를 비교한다. | 없을 수 없음 |
 | 조회 시각 | `queried_at` | datetime | **시연 속 시각.** DB의 `experiment.clock()`이 주는 값이다. 실제로 걸린 시간은 [실행 기록](../evaluation/run-log.md)에서 잰다. | 없을 수 없음 |
@@ -82,7 +98,10 @@
   "status": "kept",
   "unverified_reason": null,
   "evidence": {
-    "refs": [{"query_no": 2, "row_key": "home_banner"}],
+    "refs": [
+      {"query_no": 2, "row_key": "home_banner"},
+      {"query_no": 2, "row_key": "PRD-00163"}
+    ],
     "note": "홈 배너 유입 A 0.021, B 0.213"
   },
   "counter_evidence": {
@@ -91,6 +110,45 @@
     "note": "조회가 두 그룹에서 비슷하다는 결과는 없었다."
   },
   "confirmed_issues": []
+}
+```
+
+'볼 기회 감소'를 남길 때는 합친 줄과 줄어든 상품 줄을 `evidence.refs`에 모두 넣는다([조사 순서](flow.md) 3절). 위에는 상품을 하나만 적었다.
+
+**1월 25일의 State** '자기잠식 의심' 데이터로 적었다. 길어지지 않게 일부 칸만 보인다. 26일 조사는 `open_questions`만 넘겨받고 나머지는 새로 읽는다([조사 순서](flow.md) 7절).
+
+```json
+{
+  "starts_at": "2027-01-21T00:00:00+09:00",
+  "as_of": "2027-01-26T09:00:00+09:00",
+  "check": {
+    "target_date": "2027-01-25",
+    "status": "watch"
+  },
+  "hypotheses": [
+    {
+      "hypothesis_code": "exposure_drop",
+      "status": "unverified",
+      "unverified_reason": "missing"
+    },
+    {
+      "hypothesis_code": "stockout",
+      "status": "excluded"
+    },
+    {
+      "hypothesis_code": "price_change",
+      "status": "excluded"
+    },
+    {
+      "hypothesis_code": "other_promo",
+      "status": "excluded"
+    }
+  ],
+  "stop_reason": "no_more_data",
+  "suggested_action": "request_check",
+  "open_questions": [
+    "1.25 13:00~16:30의 유입을 모름"
+  ]
 }
 ```
 
@@ -128,7 +186,7 @@
 ## 끝나는 기준
 
 - [ ] [조사 순서](flow.md)의 카드에 나오는 값이 1절에 모두 있다. 1절에만 있고 아무 단계도 쓰지 않는 값은 없다.
-- [ ] 1월 25일의 State를 실제 값으로 적어 보았고, 26일 조사가 그것만으로 시작할 수 있다.
+- [x] 1월 25일의 State를 실제 값으로 적어 보았고, 26일 조사가 그것만으로 시작할 수 있다.
 - [ ] 저장할 것마다 칸이 있거나 '모자란 것'에 적혀 있다.
 
 ## 아직 정하지 않은 것
