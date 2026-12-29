@@ -174,7 +174,7 @@
 
 ## 6. 조사 에이전트와의 경계 [제안]
 
-- **'저장된 결과 읽기' 도구:** 이번 행사의 지표와 신뢰구간, 권장 기준, 저장된 조사, 설정안의 이유 가운데 하나를 골라 읽는다. 다른 도구 8개에는 이 값이 없어 Q1과 Q7에 필요하다. 돌려주는 모양은 [도구](../tools/tools.md) 1절(계약 1)을 따른다. [확정] 2026.12.29 넣는 값과 `rows`에 넣을 값: [채우기]
+- **'저장된 결과 읽기' 도구:** 이번 행사의 지표와 신뢰구간, 권장 기준, 저장된 조사, 설정안의 이유 가운데 하나를 골라 읽는다. 다른 도구 8개에는 이 값이 없어 Q1과 Q7에 필요하다. 돌려주는 모양은 [도구](../tools/tools.md) 1절(계약 1)을 따른다. [확정] 2026.12.29 넣는 값과 `rows`에 넣을 값은 이 절 끝의 카드에 있다.
 - 저장된 조사 결과를 먼저 읽고, 모자란 것만 도구로 조회한다. 조사 결과를 고치지 않는다.
 - 마케터의 짐작을 확인할 때(4절)는 저장된 조사가 있어도 도구로 직접 조회한다. 조사의 결론이 아니라 조회한 값으로 답하려는 것이다. [제안] 2026.12.28
 - 다시 조회한 값이 저장된 값과 다르면 둘 다 조회 시각과 함께 보여준다.
@@ -194,6 +194,30 @@
 - 끝나지 않은 조사의 원인 후보는 답에 쓰지 않는다. 뒤에 제외될 수 있다.
 - 원인을 물었는데 조회한 것만으로 모자라면 그 부분은 '미확인'으로 두고, 조사가 끝나면 결과를 볼 수 있다고 안내한다.
 - 조사하는 동안에도 질문은 바로 처리된다. AI worker가 작업을 둘 이상 동시에 처리하기 때문이다([시스템 구성](../common/system-architecture.md) 2절).
+
+**'저장된 결과 읽기' 도구의 카드** [제안] 2026.12.29
+
+| 카드의 칸 | 내용 |
+|---|---|
+| 이름 | `saved_results` |
+| AI에게 보여줄 설명 | "이번 행사의 저장된 지표, 권장 기준, 조사 결과, 설정안의 이유를 읽는다. 새로 계산하지 않는다. 지난 날짜의 결과를 읽었으면 며칠 결과인지 답에 적는다. 상품별 금액과 조회 수는 다른 도구로 본다." |
+| 넣는 값 | `result_type`: 아래 네 가지 가운데 하나(필수). AI가 넣는다. / `target_date`: 며칠 결과인지. AI가 넣고, 비우면 코드가 가장 최근 날짜를 채운다. 그래서 결과의 `conditions`에는 늘 읽은 날짜가 있다. `plan`은 날짜와 상관없어 `null`이다. / `experiment_id`: 코드가 넣는다. |
+| 두 그룹으로 나누나 | `metrics`만 나눈다. `shared_by_both`는 늘 `null`이다. |
+| 조심할 것 | 저장할 때의 값이라 `as_of`는 지금이 아니라 저장한 결과의 기준 시각이다. 조사가 쓴 조회 번호(`refs`)는 빼고 준다. 이번 답변의 `query_no`와 섞이면 답변 검사가 다른 조회를 보게 된다. |
+| 맞는지 확인할 값 | '자기잠식 의심' 1.27의 `metrics`: 비행사 상품의 쌓인 차이 −2,310원, 전체 상품 −402원(기획서 7-3) |
+
+| `result_type` | 읽는 곳 | 줄(`row_key`)과 값(`values`) |
+|---|---|---|
+| `metrics` 지표 | `daily_check_metrics`, `daily_checks` | 행사 상품, 비행사 상품, 전체 상품마다 하루와 쌓인 값을 한 줄씩, 모두 여섯 줄(`promo:daily`, `promo:cumulative`, `non_promo:daily`처럼. 전체 상품은 `all`). `per_customer_a`, `per_customer_b`와 뺀 날짜(`excluded_dates`). 차이, 95% 구간, 판정은 계약 1의 `diff`, `verdict`에 넣는다. 구간이 없으면 판정도 `null`이다. |
+| `criteria` 권장 기준 | `experiment_versions`, `daily_checks`, [종료 후 권장](../data-dashboard/final-recommendation.md) 1절 | 한 줄(`criteria`). 최소 증가액 `min_lift_amount`, 그룹마다 필요한 고객 수 `required_n_per_group`, 그날까지 배정된 고객 수 `customers_a`, `customers_b`, 고르는 순서 `rules`(글 목록) |
+| `investigation` 저장된 조사 | `investigations`, `investigation_hypotheses` | 후보마다 한 줄(`조사 번호/후보 번호`). `status`, `evidence_note`, `counter_evidence_note`, `confirmed_issues`, `unverified_reason`. 조사마다 결론 한 줄(`조사 번호/summary`). `observed`, `inferred`, `unverified`, `suggested_action`, `suggested_action_text`, `stop_reason`, `finished_at` |
+| `plan` 설정안 | 승인한 `experiment_versions`, `experiment_products`, `experiment_plan_drafts` | 비교 상품마다 한 줄(`product_code`)에 고른 이유 `reason`. 최소 증가액 한 줄(`min_lift`)에 정한 금액 `min_lift_amount`, AI가 제안한 금액과 이유 `proposed_amount`, `min_lift_reason`. 두 금액이 다르면 마케터가 고친 것이고, 고친 이유는 남아 있지 않다고 답한다. |
+
+- **조사는 그날 끝난 것 가운데 최근 두 개까지 준다.** 다시 조사하면 같은 날짜에 조사가 둘 생긴다. 무엇이 달라졌는지 견주려면(7절) 둘 다 있어야 한다. `failed`인 조사는 주지 않는다.
+- 돌려줄 조사가 없으면 `status: ok`, `rows: []`이고, 진행 중인지, 조사하지 못했는지, 조사할 신호가 없던 날인지를 `next_action`에 적는다. 답은 위 표를 따른다.
+- **행사가 끝나기 전에는 `criteria`에 지금 값을 맞춰 확대나 유지를 권하지 않는다.** 권장은 종료 후에 정한다(기획서 4-5). 기준이 무엇인지와 지금 값만 알려 준다.
+- `daily_check_metrics`와 `daily_checks`의 칸 이름은 [확인 필요] 시연 DB로 확인한다.
+- 조회 횟수 12번에 넣는다(3절).
 
 ## 7. 조사 부탁하기 [확정] D53
 
@@ -310,7 +334,7 @@
 ## 아직 정하지 않은 것
 
 - [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
-- [ ] 시연 DB로 확인할 것: 상품 이름에 분류가 들어 있는지, '상품 찾기'의 맞는지 확인할 값(1절) (혼자)
+- [ ] 시연 DB로 확인할 것: 상품 이름에 분류가 들어 있는지, '상품 찾기'의 맞는지 확인할 값(1절), `daily_check_metrics`와 `daily_checks`의 칸 이름(6절) (혼자)
 - [ ] `[채우기]`로 남은 칸 (혼자)
 - [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
 - [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
