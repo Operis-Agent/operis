@@ -38,7 +38,7 @@
 | 가설 | AI | `experiment_versions.hypothesis` | "AI가 쓰지 못했습니다"라고 보여주고 [수정 요청]으로 다시 쓰게 한다. 화면에 가설을 직접 넣는 칸은 없다. 승인은 막지 않는다. [제안] | [예시] "기획전 배너를 걸면 전체 상품의 고객 1인당 결제액이 늘어난다." |
 | 배정 비율 | 고정 | `allocation_a_bps` | 비지 않음 | 50:50 |
 | 행사 상품 | 고른 프로모션에서 자동 | `experiment_products`(`promo`) | 저장할 수 없음 | 니트 5개 |
-| 비교 상품과 고른 이유 | 후보는 코드, 이유는 AI, 마케터가 수정 | `experiment_products`(`comparison`, `reason`) | [채우기] | 니트 8개 |
+| 비교 상품과 고른 이유 | 후보는 코드, 이유는 AI, 마케터가 수정 | `experiment_products`(`comparison`, `reason`) | 이유를 보여주고 마케터가 [비교 상품 더하기]로 넣는다. 전체 상품과 비행사 상품으로 판정할 수 있어 승인은 막지 않는다. [제안] | 니트 8개 |
 | 지표와 판정 기준 | 기획서 기준 | [채우기] | 비지 않음 | Metric 1, 2, 추가 지표, 95% 신뢰구간 |
 | 최소 증가액 | AI가 제안, 마케터가 정함 | 정한 값은 `min_lift_amount`. AI가 제안한 값과 이유는 `experiment_plan_drafts`에 둔다(저장할 것). | 승인할 수 없음(P-45) | 4,000원 |
 | 필요한 고객 수 | 코드 | `required_n_per_group`, `required_n_status`, `required_n_basis` | "계산할 수 없습니다"와 이유. 진행할지는 마케터가 정한다(P-09). | 그룹마다 21,971명 |
