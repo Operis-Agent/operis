@@ -219,12 +219,11 @@
 ## 저장할 것
 
 - 조회한 도구, 조건, 이유, 기간, 결과, 시각, 순서 → `investigation_queries`의 `source`, `params`, `selection_reason`, `period_from`, `period_to`, `result`, `queried_at`, `seq_no`. 이미 있는 칸으로 된다.
-- 도구가 걸린 시간 → `investigation_queries.duration_ms`(정수, 밀리초). 새 칸이 필요하다(이슈 #5). 한 번 더 시도했으면 두 번을 더한 시간을 적는다. [제안]
+- 도구가 걸린 시간 → `investigation_queries.duration_ms`(정수, 밀리초). [Operis DB](../infra-api/operis-database.md) 3-1절에 있다. 한 번 더 시도했으면 두 번을 더한 시간을 적는다. [제안]
 
 ## 아직 정하지 않은 것
 
 - [ ] 도구를 만들어 재어 본 뒤 고칠 값: 시간 제한 5초, 한 번에 보여 주는 상품 10개 (혼자)
-- [ ] 빠진 날의 남은 기록을 넣는 기준(1절)을 [지표](../data-dashboard/metrics.md) 5절에도 적기. 누가 고칠지 정한다. (조사 흐름과)
+- [ ] 빠진 날의 남은 기록을 넣는 기준(1절)을 [지표](../data-dashboard/metrics.md) 5절에도 적기. 내가 `docs/metrics` 브랜치에서 고치고 조사 흐름 담당이 확인한다.
 - [ ] 시연 DB로 확인할 것: 할인율이 바뀐 시각이 남는지(3-4) (혼자)
 - [ ] `conditions`와 도구마다 다른 `values` 안의 필드 이름. 카드마다 정한다. 대안 상품은 [대안 상품](alternative-products.md) 4절에 정했다. (혼자)
-- [ ] `gaps`의 `arm`을 채우려면 `collection_day_coverage`에 그룹 칸이 필요하다. A와 B를 한 줄씩 적는 안에 세 담당이 동의했다(이슈 #5). 조사 흐름 담당이 [Operis DB](../infra-api/operis-database.md)에 적으면 확인한다. (조사팀)
