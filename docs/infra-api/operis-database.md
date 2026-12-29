@@ -1,6 +1,6 @@
 # Operis DB
 
-쓰는 쪽 AI · 확인 조사팀 · 상태 목차 · 기준 문서 [기획서](../planning/01_프로젝트_기획서.md) · [업무분담표](../업무분담표.md) 4절
+쓰는 쪽 AI · 확인 조사팀 · 상태 초안 · 기준 문서 [기획서](../planning/01_프로젝트_기획서.md) · [업무분담표](../업무분담표.md) 4절
 
 **이 문서가 답할 질문:** Operis는 무엇을 저장하고, 무엇을 고치지 못하게 하는가?
 
@@ -8,7 +8,7 @@
 
 ## 1. 이미 있는 테이블 20개
 
-DB팀이 `experiment` 스키마에 만들었다.
+DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두는 `demo_clock`이 있다.
 
 | 묶음 | 테이블 |
 |---|---|
@@ -26,48 +26,209 @@ DB팀이 `experiment` 스키마에 만들었다.
 | 쓰는 쪽 | 테이블 |
 |---|---|
 | 쇼핑몰(DB에 직접) | `customer_events` [확정] 2026.12.24, `assignment_errors` [확정] 2026.12.28 |
-| API | `assignments` [확정] 2026.12.25, `home_slots`, `banners`, `experiments`, `experiment_versions`, `experiment_arms`, `experiment_products`, `decisions`, `promotion_records`, `record_assets` |
+| API | `assignments` [확정] 2026.12.25, `home_slots`, `banners`, `experiments`, `experiment_versions`, `experiment_arms`, `experiment_products`, `decisions`, `promotion_records`, `record_assets`, `excluded_days` [제안], 새 테이블 `experiment_version_promotions`, `conversations`, `users`, `removed_products` |
 | 점검 worker | `daily_checks`, `daily_check_metrics` |
-| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 기록 초안(새 테이블) |
-| 정해야 함 | `collection_day_coverage`, `excluded_days` |
+| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 새 테이블 `runs`, `calls`, `answer_check_failures`, `experiment_plan_drafts`, `record_drafts` |
+| Operis는 읽기만 함 [제안] 2026.12.29 | `collection_day_coverage`. 시연 덤프에 채워져 있고, 고장 시험용 값은 시험 데이터를 만들 때 넣는다. |
+| 문서를 넣는 코드(`ingestion`) [제안] | 새 테이블 `document_chunks`, `substitute_confirmations` |
 
 **기록 초안과 확정본을 나눈다.** [확정] 2026.12.24 (예전 설계 3.2-2) AI worker는 초안 테이블에만 쓴다. 마케터가 확인하면 API가 `promotion_records`에 저장한다. 그래서 과거 사례를 찾을 때 확인하지 않은 초안이 섞이지 않는다. 경험 관리에는 최종 결정이 저장된 기록만 보여준다(D50, R-F08-5).
 
-## 3. 더 필요한 테이블
+## 3. 더 필요한 테이블과 칸
 
-각 설계서 끝의 '저장할 것'을 모아 적는다. `[채우기]`를 채운 뒤 새 테이블마다 아래 카드를 쓴다.
+각 설계서 끝의 '저장할 것'을 모았다. **[확정]은 계약이나 회의에서 정한 것이고, 나머지 이름과 형식은 [제안]이다.** 새 테이블도 모두 `experiment` 스키마에 둔다.
 
-| 저장할 것 | 요청한 문서 | 이미 있는 테이블로 되는가 | 새 테이블이나 컬럼 |
+| 저장할 것 | 요청한 문서 | 넣을 곳 |
+|---|---|---|
+| 조사와 질문의 구분, 작업 번호, 부탁한 대화 | [State](../investigation/state.md), [질의응답](../chat/chat-agent.md) 7절 | 3-1 `investigations` [확정] 2026.12.29 |
+| 원인 후보의 예상, 반대 근거, 확인된 문제, 미확인인 이유 | [State](../investigation/state.md) | 3-1 `investigation_hypotheses` [확정] 2026.12.29 |
+| 문장마다 붙은 근거 | [State](../investigation/state.md) 3절 | 3-1 `investigations.sentences` [제안] 2026.12.29 |
+| 도구가 걸린 시간 | [실행 기록](../evaluation/run-log.md), [도구](../tools/tools.md) | 3-1 `investigation_queries` [확정] 2026.12.29 |
+| 어느 그룹의 기록이 빠졌는지 | [도구](../tools/tools.md) 1절 | 3-1 `collection_day_coverage` [제안] 이슈 #5 |
+| 실행마다 한 줄, AI를 부를 때마다 한 줄 | [실행 기록](../evaluation/run-log.md) | 3-2 `runs`, `calls` [확정] 2026.12.29 |
+| 등록할 때 고른 프로모션의 번호 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
+| 대화 번호, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
+| 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 3-2 `answer_check_failures` |
+| AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 3-2 `experiment_plan_drafts` |
+| 기록 초안 | [기록 초안](../evaluation/record-draft.md) | 3-2 `record_drafts` |
+| 품절로 내린 상품과 시각(P-03) | [기록 초안](../evaluation/record-draft.md) | 3-2 `removed_products` |
+| 「대체 상품 확인 기록」을 옮긴 표 | [대안 상품](../tools/alternative-products.md) | 3-2 `substitute_confirmations` |
+| 나눈 문서와 벡터 | [문서 검색](../chat/document-search.md) | 3-2 `document_chunks` |
+| 시험 계정과 직무 | [보안](../common/security.md) | 3-2 `users` |
+| 질문, 물은 사람, 답변, 이어받은 값, 조회한 자료 | [질의응답](../chat/chat-agent.md) | 이미 있는 `investigations`, `investigation_queries`로 된다. |
+| AI가 응답하지 않아 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) 5절 | 이미 있는 칸으로 된다. `answer_text`는 `null`, `stop_reason`은 `failed`이고 `finished_at`을 함께 채운다. |
+| 자료가 없어 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) | 이미 있는 `stop_reason`의 `no_more_data`로 찾는다. 새 테이블은 만들지 않는다. |
+| queue(점검 queue, AI queue) | [시스템 구성](../common/system-architecture.md) | 라이브러리가 만드는 테이블을 쓴다. 후보는 Procrastinate다. |
+| 채점 결과 | [채점](../evaluation/scoring.md) | 파일로 두고 테이블은 만들지 않는다. 시연 DB를 되돌리면 함께 지워지기 때문이다. |
+| 행사 중에 저장한 상세 페이지 화면과 부가 자료 | [화면](../data-dashboard/screens.md) | 이미 있는 `record_assets`로 된다. |
+
+**번호와 시각을 적는 규칙**
+
+- 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
+- `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
+- **걸린 시간을 재는 칸에는 실제 시각을 넣는다.** `runs`의 `queued_at`, `started_at`, `ended_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
+- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
+
+### 3-1. 이미 있는 테이블에 더할 칸
+
+| 테이블 | 칸 | 형식 | 비워도 되나 | 뜻과 조건 |
+|---|---|---|---|---|
+| `investigations` | `kind` | `text` | 아니요 | `investigation`(조사), `chat_answer`(질문에 답한 기록) |
+| | `job_id` | `bigint` | 예 | queue를 거치지 않았으면 `null` |
+| | `conversation_id` | `bigint` | 예 | `conversations`를 가리킨다. 점검이 시작한 조사는 `null` |
+| | `sentences` | `jsonb` | 예 | 답변 검사를 통과한 문장. 계약 4의 `{text, kind, refs}[]`. 끝나지 않았거나 실패했으면 `null` |
+| `investigation_queries` | `duration_ms` | `integer` | 아니요 | 0 이상. 다시 시도한 시간까지 더한다. 추가만 되는 테이블이라 조회 결과와 함께 한 번에 넣는다. |
+| `investigation_hypotheses` | `expected` | `text` | 아니요 | 자료를 보기 전에 적은 예상 |
+| | `evidence` | `text`에서 `jsonb`로 | 아니요 | `{refs, note}` |
+| | `counter_evidence` | `jsonb` | 아니요 | `{result, refs, note}` |
+| | `confirmed_issues` | `jsonb` | 아니요 | `{issue_type, product_code, refs}[]`. 없으면 `[]` |
+| | `unverified_reason` | `text` | 예 | 계약 3의 다섯 값. `status`가 `unverified`가 아니면 `null` |
+| `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
+
+- **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
+- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다.
+- 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
+- **`collection_day_coverage`는 그룹마다 한 줄을 둔다.** 이미 있는 줄은 A와 B 두 줄로 나눈다. `both`는 저장하지 않고, 빠진 시간이 같으면 도구가 `both`로 합친다. 이 테이블을 읽는 조회문은 그룹까지 맞춰야 같은 날을 두 번 세지 않는다.
+
+### 3-2. 새 테이블
+
+**어느 테이블에도 고객 번호를 두지 않는다.** 그래서 3개월 뒤 지우는 대상이 아니다.
+
+| 테이블 | 한 줄이 뜻하는 것 | 쓰는 쪽 | 읽는 쪽 | 같은 줄을 막는 값 | 고치거나 지울 수 있나 |
+|---|---|---|---|---|---|
+| `runs` | AI가 작업을 한 번 처리한 것 | AI worker | 채점, 속도 측정 | `run_id` | 끝날 때 `investigation_id`, `ended_at`, `result`만 채운다. |
+| `calls` | AI를 한 번 부른 것 | AI worker | 채점, 속도 측정 | `run_id`, `seq_no` | 추가만 |
+| `answer_check_failures` | 답변 검사에 한 번 걸린 것 | AI worker | 채점 | `run_id`, `round`, `sentence_index`, `check_name` | 추가만 |
+| `conversations` | 대화 하나(Agent 업무 하나) | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
+| `experiment_version_promotions` | 실험의 판 하나에 고른 프로모션 하나 | API | API, AI worker, 점검 worker | `version_id`, `promotion_id` | 승인 전에만. `experiment_products`와 같은 트리거를 건다. |
+| `experiment_plan_drafts` | AI가 설정안을 한 번 제안한 것 | AI worker | API | `experiment_id`, `draft_no` | 추가만. 수정 요청을 받으면 새 줄을 넣는다. |
+| `record_drafts` | 실험 하나의 AI 기록 초안 | AI worker | API | `experiment_id` | 추가만. 한 번만 만든다(P-61). |
+| `removed_products` | 품절로 추천 영역에서 내린 상품 하나 | API | AI worker, API | `experiment_id`, `product_id` | 추가만 |
+| `substitute_confirmations` | 「대체 상품 확인 기록」의 한 줄 | 문서를 넣는 코드 | 대안 상품 도구 | `doc_as_of`, `confirmation_code` | 새 판은 새 줄로 넣는다. |
+| `document_chunks` | 검색할 문서 조각 하나 | 문서를 넣는 코드 | 문서 검색 | `row_key`, `chunk_no` | 원본에서 언제든 다시 만든다. |
+| `users` | 시험 계정 하나 | API | API | `user_id` | 시연에서는 세 줄을 미리 넣는다. |
+
+**`runs`** [확정] 2026.12.29 뜻은 [실행 기록](../evaluation/run-log.md) 1절에 있다.
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
 |---|---|---|---|
-| 등록할 때 고른 프로모션의 번호 | [등록과 승인](registration.md) | 하나는 됨(`experiments.promotion_id`). 여러 개는 안 됨 | [확정] 2026.12.28 실험의 판과 프로모션을 잇는 작은 테이블(판 번호, 행사 번호). DB 담당자가 권한 방식이고 `experiment_products`와 같다. 시연은 행사가 하나라 급하지 않다. |
-| queue(점검 queue, AI queue) | [시스템 구성](../common/system-architecture.md) | 안 됨 | [채우기] Procrastinate를 쓰면 라이브러리가 만드는 테이블을 쓴다. |
-| 대화, 질문, 답변, 연결한 근거 | [질의응답](../chat/chat-agent.md) | 대부분 됨. 질문, 물은 사람, 답변, 이어받은 맥락, 대외비 표시는 `investigations`, 조회한 자료는 `investigation_queries`에 칸이 있다(2026.12.28 덤프로 확인). | 여러 질문을 한 대화로 묶는 번호 [제안] |
-| 실행마다 한 줄, AI를 부를 때마다 한 줄 | [실행 기록](../evaluation/run-log.md) | 안 됨 | [채우기] 새 테이블 두 개 |
-| 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 안 됨 | [채우기] |
-| 원인 후보의 예상과 반대 근거 | [State](../investigation/state.md) | `evidence` 한 칸뿐 | `investigation_hypotheses`에 두 칸을 더한다. [확정] 이름은 [채우기] |
-| 원인 후보의 '확인된 문제' 표시 | [State](../investigation/state.md) | 안 됨 | [채우기] |
-| AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 마케터가 정한 값(`min_lift_amount`)만 됨 | [채우기] |
-| 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) | [채우기] | [채우기] |
-| 부탁받은 조사의 표시, 부탁한 대화 | [질의응답](../chat/chat-agent.md) 7절 | 부탁한 말과 사람은 됨(`question_text`, `asked_by`). 질문에 답한 기록과 구분은 안 됨 | [채우기] |
-| 나눈 문서와 벡터 | [문서 검색](../chat/document-search.md) | 안 됨 | [채우기] |
-| 기록 초안 | [기록 초안](../evaluation/record-draft.md) | 안 됨 | [채우기] 새 테이블. 이름과 컬럼은 이 문서에서 정한다. |
-| 시험 계정과 직무 | [보안](../common/security.md) | 안 됨 | [채우기] |
-| 채점 결과 | [채점](../evaluation/scoring.md) | 안 됨 | [채우기] 파일로 두면 필요 없다. |
+| `run_id` | `bigint` | 아니요 | 기본 키 |
+| `job_id` | `bigint` | 예 | |
+| `investigation_id` | `bigint` | 예 | `investigations`를 가리킨다. |
+| `job` | `text` | 아니요 | `investigation`, `chat`, `experiment_plan`, `record_draft`, `auto_scoring` |
+| `as_of` | `timestamptz` | 아니요 | 기준 시각 |
+| `queued_at`, `started_at`, `ended_at` | `timestamptz` | 예 | 실제 시각 |
+| `result` | `text` | 예 | `done`, `failed`. `ended_at`과 함께 비거나 함께 찬다. |
 
-**새 테이블 카드 · 복사해서 쓰기**
+- `queued_at`은 queue 라이브러리가 남긴 시각을 AI worker가 옮긴다. [제안] Procrastinate는 작업을 넣은 시각을 `procrastinate_events`에 남긴다.
 
-| 칸 | 내용 |
-|---|---|
-| 테이블 이름 | [채우기] |
-| 한 줄이 뜻하는 것 | [채우기] [예시] AI를 한 번 부른 것 |
-| 쓰는 쪽(하나만) / 읽는 쪽 | [채우기] |
-| 같은 줄이 두 번 들어오지 않게 하는 값 | [채우기] |
-| 고치거나 지울 수 있나 | [채우기] |
-| 고객별 기록이 있나 | [채우기] 있으면 3개월 뒤 지우는 대상에 넣는다. |
+**`calls`** [확정] 2026.12.29
 
-| 컬럼 | 형식 | 비워도 되나 | 뜻 |
+| 칸 | 형식 | 비워도 되나 | 조건 |
 |---|---|---|---|
-| [채우기] | [채우기] | [채우기] | [채우기] |
+| `run_id`, `seq_no` | `bigint`, `integer` | 아니요 | 둘이 기본 키. `seq_no`는 1부터 |
+| `step`, `model`, `prompt_name`, `prompt_version` | `text` | 아니요 | |
+| `task` | `text` | 아니요 | 계약 2의 여섯 값 |
+| `tokens_in`, `tokens_out` | `integer` | 예 | 0 이상 |
+| `latency_ms` | `integer` | 아니요 | 0 이상 |
+| `status` | `text` | 아니요 | 계약 2의 여섯 값 |
+| `request_body` | `jsonb` | 아니요 | 고객별 기록은 넣지 않는다(P-72). |
+| `response_body` | `jsonb` | 예 | 답을 받지 못했으면 `null` |
+
+**`answer_check_failures`** [제안]
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `failure_id` | `bigint` | 아니요 | 기본 키 |
+| `run_id` | `bigint` | 아니요 | `runs`를 가리킨다. 조사, 대화, 설정안, 기록 초안에 모두 쓰려고 조사 번호 대신 둔다. |
+| `round` | `integer` | 아니요 | 1은 첫 검사, 2는 고친 뒤의 검사 |
+| `sentence_index` | `integer` | 예 | 답 전체가 걸렸으면 `null` |
+| `sentence_text` | `text` | 예 | 걸린 문장. 답 전체가 걸렸으면 `null` |
+| `check_name` | `text` | 아니요 | 계약 4의 `check` 여섯 값 |
+| `reason` | `text` | 아니요 | |
+| `chosen_action` | `text` | 예 | `requery`, `soften`, `mark_unverified`. 코드가 뺐으면 `null` |
+| `fixed_text` | `text` | 예 | 고친 문장. 뺐으면 `null` |
+
+- 걸린 문장에는 볼 수 없는 문서의 내용이 들어 있을 수 있다. **API와 화면에는 내보내지 않는다.**
+
+**`conversations`** [제안]
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `conversation_id` | `bigint` | 아니요 | 기본 키. 첫 질문을 queue에 넣기 전에 API가 만든다. |
+| `title` | `text` | 아니요 | 채팅 목록에 보일 제목 |
+| `created_by` | `text` | 아니요 | `users.user_id`와 같은 값 |
+| `created_at` | `timestamptz` | 아니요 | |
+| `completed_at` | `timestamptz` | 예 | [업무 완료로 표시]를 누른 시각. 다시 진행 중으로 바꾸면 `null` |
+| `last_viewed_at` | `timestamptz` | 예 | 이 시각 뒤에 끝난 조사가 있으면 '할 일 남음' 점을 켠다. |
+
+- 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
+
+**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id` 두 칸이다. 둘 다 `bigint`이고 둘이 기본 키다.
+
+**`experiment_plan_drafts`** [제안] AI의 제안과 마케터가 정한 값을 나눈다(P-57). 마케터가 정한 값은 지금처럼 `experiment_versions`와 `experiment_products`에 둔다.
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `experiment_id`, `draft_no` | `bigint`, `integer` | 아니요 | 둘이 기본 키. `draft_no`는 1부터 |
+| `request_text` | `text` | 예 | 마케터의 수정 요청. 첫 제안은 `null` |
+| `hypothesis` | `text` | 예 | |
+| `min_lift_amount` | `bigint` | 예 | 원. 0보다 크다. 계산할 자료가 없으면 `null` |
+| `min_lift_reason` | `text` | 예 | 금액과 함께 비거나 함께 찬다. |
+| `comparison_products` | `jsonb` | 아니요 | `{product_code, reason}[]`. 없으면 `[]` |
+| `explanation` | `text` | 예 | 고객이 모자란지 등의 설명 |
+| `created_at` | `timestamptz` | 아니요 | |
+
+**`record_drafts`** [제안] 칸의 이름은 `promotion_records`와 같게 둔다.
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `experiment_id` | `bigint` | 아니요 | 기본 키 |
+| `metrics` | `jsonb` | 아니요 | 작성할 때 고정한 숫자(P-63) |
+| `funnel` | `jsonb` | 예 | |
+| `summary` | `text` | 예 | 줄어든 상품과 이유. AI가 쓴다. |
+| `ai_recommendation` | `text` | 아니요 | `expand`, `keep`, `hold`. 규칙 코드가 정한다. |
+| `ai_reason`, `followup_checks` | `text` | 예 | |
+| `empty_reasons` | `jsonb` | 아니요 | `{항목: 이유}`. 채우지 못한 항목이 없으면 `{}` (R-F07-1) |
+| `as_of_at`, `created_at` | `timestamptz` | 아니요 | |
+
+- 마케터가 고친 글은 확인할 때 API가 `promotion_records`에 `confirmed`로 저장한다(2절). 초안은 한 번만 만들고 바꾸지 않으므로 AI가 처음 쓴 글도 남는다.
+- 과거 사례는 `promotion_records`에 있다는 것만으로 찾지 않는다. 최종 결정까지 저장한 기록만 찾는다(D50).
+
+**`removed_products`** [제안] `experiment_id`, `product_id`가 기본 키(`bigint`)이고, `removed_at`(`timestamptz`), `created_by`(`text`), `created_at`(`timestamptz`)을 둔다. 모두 비울 수 없다.
+
+- `decisions.changed_target`에 값을 더하지 않는다. `decision_timeline` 뷰가 가격 오류가 아닌 외부 변경을 모두 '점검을 멈춤'으로 계산하기 때문이다. 품절로 내린 것은 점검을 멈추지 않는다(P-03).
+
+**`substitute_confirmations`** [제안]
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `doc_as_of`, `confirmation_code` | `date`, `text` | 아니요 | 둘이 기본 키. 문서의 기준일과 확인 번호([예시] `SUB-2026-004`) |
+| `base_product_id`, `target_product_id` | `bigint` | 아니요 | 기준 상품과 대상 상품. 서로 다르다. |
+| `direction` | `text` | 아니요 | `both`(양방향), `one_way`(단방향) |
+| `status` | `text` | 아니요 | `confirmed`(확인됨), `not_substitute`(대체 관계 없음 확인) |
+| `valid_from`, `valid_to` | `date` | 예 | 적용 범위. [확인 필요] 최신판의 실제 모양 |
+| `confirmed_on` | `date` | 아니요 | 확인한 날 |
+
+**`document_chunks`** [제안] 검색 기술은 대화와 A/B 설계 담당이 바꿀 수 있고, 바꾸면 이 표도 고친다.
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `row_key`, `chunk_no` | `text`, `integer` | 아니요 | 둘이 기본 키. `row_key`는 조항 이름표([예시] `POL-PROMO/v1.4/8/2`). 긴 표는 한 조항이 여러 조각이 된다. |
+| `doc_code`, `doc_name`, `clause`, `version` | `text` | 아니요 | 볼 수 있는 문서는 `doc_code`와 직무를 비교해 거른다. |
+| `effective_date` | `date` | 아니요 | 기준 날짜에 시행 중인 판을 고른다. |
+| `security_level` | `text` | 아니요 | `일반`, `대외비` |
+| `search_text` | `text` | 아니요 | 찾을 때 쓰는 조각의 글 |
+| `content` | `text` | 아니요 | 답할 때 읽는 조의 글 |
+| `embedding` | `vector` | 아니요 | pgvector 확장이 필요하다. 길이는 [확인 필요] 고른 임베딩 모델을 따른다. |
+
+**`users`** [제안]
+
+| 칸 | 형식 | 비워도 되나 | 조건 |
+|---|---|---|---|
+| `user_id` | `text` | 아니요 | 기본 키. `asked_by`, `created_by`에 넣는 값 |
+| `role` | `text` | 아니요 | `promo_marketer`, `next_promo_owner`, `marketing_lead`(계약 4의 `asker_role`) |
+| `password_hash` | `text` | 아니요 | 비밀번호를 그대로 저장하지 않는다. |
 
 ## 4. 고치지 않는 기록
 
@@ -75,10 +236,11 @@ DB팀이 `experiment` 스키마에 만들었다.
 - DB가 이미 막는 것(2026.12.28 덤프로 확인): 승인된 판은 승인 취소만 된다(`versions_freeze`). 기록은 확인 전에 글만 고칠 수 있고 숫자와 집계 시각은 고칠 수 없다(`records_freeze`). 확인이 끝난 기록은 바꿀 수 없다.
 - 최종 결정은 이유가 있어야 저장된다.
 - AI의 제안과 마케터의 결정을 나눠 저장한다.
+- 새 테이블 가운데 '추가만'인 것에는 이미 있는 `forbid_change()` 트리거를 건다. [제안]
 
 ## 5. 중복과 삭제
 
-- 3개월이 지난 고객별 기록을 지우는 함수 `purge_expired()`와 한 고객의 기록을 지우는 `purge_customer()`가 이미 있다. `purge_expired()`는 점검 worker가 부른다([시스템 구성](../common/system-architecture.md) 2절). `purge_customer()`를 부르는 쪽: [채우기]
+- 3개월이 지난 고객별 기록을 지우는 함수 `purge_expired()`와 한 고객의 기록을 지우는 `purge_customer()`가 이미 있다. `purge_expired()`는 점검 worker가 부른다([시스템 구성](../common/system-architecture.md) 2절). `purge_customer()`는 화면을 만들지 않고 운영자가 DB에서 직접 부른다. [제안]
 - 새로 만드는 테이블에 고객별 기록이 있으면 이 함수가 지우지 못한다. 새 테이블에는 고객 번호를 두지 않는다. [제안]
 - 같은 주문이나 행동이 두 번 들어와도 한 번만 센다(N-02).
 - 고객별 기록을 3개월 뒤 지워도 합계와 결정은 남는다(N-15).
@@ -90,5 +252,8 @@ DB팀이 `experiment` 스키마에 만들었다.
 
 ## 아직 정하지 않은 것
 
-- [ ] 테이블마다 컬럼 정리. 등록 전 덤프(`posong_demo_pre.sql.gz`, 2026.12.28)에 정의가 모두 들어 있다. (혼자)
-- [ ] `collection_day_coverage`와 `excluded_days`를 쓰는 쪽 (혼자)
+- [ ] `experiment_plan_drafts`의 칸과, 자료가 없어 답하지 못한 질문을 `no_more_data`로 적는 것. (대화와 A/B 설계)
+- [ ] `record_drafts`의 칸, 채점 결과를 파일로 두는 것, 마케터가 고치다가 확인하지 않고 닫았을 때 고친 글을 남길지. (실험과 검증)
+- [ ] `answer_check_failures`와 `substitute_confirmations`의 칸. (도구와 안전장치)
+- [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
+- [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
