@@ -32,7 +32,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | Operis는 읽기만 함 [제안] 2026.12.29 | `collection_day_coverage`. 시연 덤프에 채워져 있고, 고장 시험용 값은 시험 데이터를 만들 때 넣는다. |
 | 문서를 넣는 코드(`ingestion`) [제안] | 새 테이블 `document_chunks`, `substitute_confirmations` |
 
-**기록 초안과 확정본을 나눈다.** [확정] 2026.12.24 (예전 설계 3.2-2) AI worker는 초안 테이블에만 쓴다. 마케터가 확인하면 API가 `promotion_records`에 저장한다. 그래서 과거 사례를 찾을 때 확인하지 않은 초안이 섞이지 않는다. 경험 관리에는 최종 결정이 저장된 기록만 보여준다(D50, R-F08-5).
+**기록 초안과 확정본을 나눈다.** [확정] 2026.12.24 (예전 설계 3.2-2) AI worker는 초안 테이블에만 쓴다. 마케터가 처음 고쳐 [저장]을 누르거나 고치지 않고 확인하면 API가 `promotion_records`로 옮긴다. [제안] 2026.12.29 예전에는 확인할 때만 저장한다고 정했는데, 화면에서 [저장]이 [확인 완료]보다 먼저라 고친 글을 둘 곳이 필요해 바꾼다. 과거 사례를 찾을 때는 최종 결정까지 저장한 기록만 보므로 확인하지 않은 글이 섞이지 않는다. 경험 관리에는 최종 결정이 저장된 기록만 보여준다(D50, R-F08-5).
 
 ## 3. 더 필요한 테이블과 칸
 
@@ -67,7 +67,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
 - `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
 - **걸린 시간을 재는 칸에는 실제 시각을 넣는다.** `runs`의 `queued_at`, `started_at`, `ended_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
-- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
+- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. `document_chunks`, `substitute_confirmations`, `users`는 비어 있으므로 내용도 다시 넣는다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
 
 ### 3-1. 이미 있는 테이블에 더할 칸
 
@@ -149,6 +149,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `chosen_action` | `text` | 예 | `requery`, `soften`, `mark_unverified`. 코드가 뺐으면 `null` |
 | `fixed_text` | `text` | 예 | 고친 문장. 뺐으면 `null` |
 
+- **AI가 고치거나 코드가 뺀 뒤에 한 번에 넣는다.** 추가만 되는 표라 `chosen_action`과 `fixed_text`를 나중에 채울 수 없다.
+- 같은 줄은 `UNIQUE NULLS NOT DISTINCT (run_id, round, sentence_index, check_name)`으로 막는다. 답 전체가 걸려 `sentence_index`가 `null`인 줄도 두 번 들어가지 않는다.
 - 걸린 문장에는 볼 수 없는 문서의 내용이 들어 있을 수 있다. **API와 화면에는 내보내지 않는다.**
 
 **`conversations`** [제안]
@@ -192,7 +194,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `empty_reasons` | `jsonb` | 아니요 | `{항목: 이유}`. 채우지 못한 항목이 없으면 `{}` (R-F07-1) |
 | `as_of_at`, `created_at` | `timestamptz` | 아니요 | |
 
-- 마케터가 고친 글은 확인할 때 API가 `promotion_records`에 `confirmed`로 저장한다(2절). 초안은 한 번만 만들고 바꾸지 않으므로 AI가 처음 쓴 글도 남는다.
+- 마케터가 처음 [저장]을 누르면 API가 초안을 `promotion_records`에 `ai_draft`로 옮기고 고친 글을 넣는다. 그 뒤에는 거기서 고치고, 확인하면 `confirmed`로 바꾼다(2절). `ai_draft`인 동안 숫자는 그대로 두고 글만 고칠 수 있게 하는 트리거가 이미 있다.
+- 초안은 한 번만 만들고 바꾸지 않으므로 AI가 처음 쓴 글도 남는다. 두 글이 다르면 화면에 '마케터가 고침'을 표시한다.
 - 과거 사례는 `promotion_records`에 있다는 것만으로 찾지 않는다. 최종 결정까지 저장한 기록만 찾는다(D50).
 
 **`removed_products`** [제안] `experiment_id`, `product_id`가 기본 키(`bigint`)이고, `removed_at`(`timestamptz`), `created_by`(`text`), `created_at`(`timestamptz`)을 둔다. 모두 비울 수 없다.
@@ -253,7 +256,5 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 ## 아직 정하지 않은 것
 
 - [ ] `experiment_plan_drafts`의 칸과, 자료가 없어 답하지 못한 질문을 `no_more_data`로 적는 것. (대화와 A/B 설계)
-- [ ] `record_drafts`의 칸, 채점 결과를 파일로 두는 것, 마케터가 고치다가 확인하지 않고 닫았을 때 고친 글을 남길지. (실험과 검증)
-- [ ] `answer_check_failures`와 `substitute_confirmations`의 칸. (도구와 안전장치)
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
 - [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
