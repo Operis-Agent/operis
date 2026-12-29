@@ -228,7 +228,7 @@
 | `plan` 설정안 | 승인한 `experiment_versions`, `experiment_products`, `experiment_plan_drafts` | 비교 상품마다 한 줄(`product_code`)에 고른 이유 `reason`. 최소 증가액 한 줄(`min_lift`)에 정한 금액 `min_lift_amount`, AI가 제안한 금액과 이유 `proposed_amount`, `min_lift_reason`. 두 금액이 다르면 마케터가 고친 것이고, 고친 이유는 남아 있지 않다고 답한다. |
 
 - **반대 근거는 찾아봤는지도 함께 읽는다.** `counter_evidence_result`는 계약 3의 `counter_evidence.result`다. `not_found`(찾아보았는데 없음)일 때만 "반대 근거가 없다"고 답하고, `not_checked`(찾지 않음)이면 찾아보지 않았다고 답한다. [제안] 2026.12.29
-- **조사는 그날 끝난 것 가운데 최근 두 개까지 준다.** 다시 조사하면 같은 날짜에 조사가 둘 생긴다. 무엇이 달라졌는지 견주려면(7절) 둘 다 있어야 한다. `failed`인 조사는 주지 않는다.
+- **조사는 그날 끝난 것 가운데 최근 두 개까지 준다.** `kind`가 `investigation`인 줄만 읽는다. 같은 테이블에 질문에 답한 기록(`chat_answer`)도 들어 있기 때문이다. 다시 조사하면 같은 날짜에 조사가 둘 생긴다. 무엇이 달라졌는지 견주려면(7절) 둘 다 있어야 한다. `failed`인 조사는 주지 않는다.
 - 돌려줄 조사가 없으면 `status: ok`, `rows: []`이고, 진행 중인지, 조사하지 못했는지, 조사할 신호가 없던 날인지를 `next_action`에 적는다. 답은 위 표를 따른다.
 - **행사가 끝나기 전에는 `criteria`에 지금 값을 맞춰 '확대'나 '기존안 유지'를 권하지 않는다.** 권장은 종료 후에 정한다(기획서 4-5). 기준이 무엇인지와 지금 값만 알려 준다. 종료일까지 배너를 그대로 두자고 하는 것(5절 Q4)은 이 권장이 아니므로 말해도 된다.
 - `daily_check_metrics`와 `daily_checks`의 칸 이름은 [확인 필요] 시연 DB로 확인한다.
