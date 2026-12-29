@@ -114,6 +114,43 @@
 
 '볼 기회 감소'를 남길 때는 합친 줄과 줄어든 상품 줄을 `evidence.refs`에 모두 넣는다([조사 순서](flow.md) 3절). 위에는 상품을 하나만 적었다.
 
+**1월 25일의 State** '자기잠식 의심' 데이터로 적었다. 길어지지 않게 일부 칸만 보인다. 26일 조사는 `open_questions`만 넘겨받고 나머지는 새로 읽는다([조사 순서](flow.md) 7절).
+
+```json
+{
+  "starts_at": "2027-01-21T00:00:00+09:00",
+  "as_of": "2027-01-26T09:00:00+09:00",
+  "check": {
+    "target_date": "2027-01-25",
+    "status": "watch"
+  },
+  "hypotheses": [
+    {
+      "hypothesis_code": "exposure_drop",
+      "status": "unverified",
+      "unverified_reason": "missing"
+    },
+    {
+      "hypothesis_code": "stockout",
+      "status": "excluded"
+    },
+    {
+      "hypothesis_code": "price_change",
+      "status": "excluded"
+    },
+    {
+      "hypothesis_code": "other_promo",
+      "status": "excluded"
+    }
+  ],
+  "stop_reason": "no_more_data",
+  "suggested_action": "request_check",
+  "open_questions": [
+    "1.25 13:00~16:30의 유입을 모름"
+  ]
+}
+```
+
 ## 3. 끝난 뒤 저장할 것
 
 이미 있는 칸을 먼저 쓴다. 칸이 없을 때만 새로 부탁한다. 따로 적지 않은 칸은 `investigations`에 있다. '모자란 것'은 [Operis DB](../infra-api/operis-database.md) 3절에 부탁한다.
@@ -148,7 +185,7 @@
 ## 끝나는 기준
 
 - [ ] [조사 순서](flow.md)의 카드에 나오는 값이 1절에 모두 있다. 1절에만 있고 아무 단계도 쓰지 않는 값은 없다.
-- [ ] 1월 25일의 State를 실제 값으로 적어 보았고, 26일 조사가 그것만으로 시작할 수 있다.
+- [x] 1월 25일의 State를 실제 값으로 적어 보았고, 26일 조사가 그것만으로 시작할 수 있다.
 - [ ] 저장할 것마다 칸이 있거나 '모자란 것'에 적혀 있다.
 
 ## 아직 정하지 않은 것
