@@ -223,7 +223,7 @@
 | `result_type` | 읽는 곳 | 줄(`row_key`)과 값(`values`) |
 |---|---|---|
 | `metrics` 지표 | `daily_check_metrics`, `daily_checks` | 행사 상품, 비행사 상품, 전체 상품마다 하루와 쌓인 값을 한 줄씩, 모두 여섯 줄(`promo:daily`, `promo:cumulative`, `non_promo:daily`처럼. 전체 상품은 `all`). `per_customer_a`, `per_customer_b`와 뺀 날짜(`excluded_dates`). 차이, 95% 구간, 판정은 계약 1의 `diff`, `verdict`에 넣는다. 구간이 없으면 판정도 `null`이다. |
-| `criteria` 권장 기준 | `experiment_versions`, `daily_checks`, [종료 후 권장](../data-dashboard/final-recommendation.md) 1절 | 한 줄(`criteria`). 최소 증가액 `min_lift_amount`, 그룹마다 필요한 고객 수 `required_n_per_group`, 그날까지 배정된 고객 수 `customers_a`, `customers_b`, 고르는 순서 `rules`(글 목록) |
+| `criteria` 권장 기준 | `experiment_versions`(승인할 때 저장한 [판정 기준](experiment-plan.md) 포함), `daily_checks` | 한 줄(`criteria`). 최소 증가액 `min_lift_amount`, 그룹마다 필요한 고객 수 `required_n_per_group`, 그날까지 배정된 고객 수 `customers_a`, `customers_b`, 고르는 순서 `rules`(글 목록) |
 | `investigation` 저장된 조사 | `investigations`, `investigation_hypotheses` | 후보마다 한 줄(`조사 번호/후보 번호`). `status`, `evidence_note`, `counter_evidence_result`, `counter_evidence_note`, `confirmed_issues`, `unverified_reason`. 조사마다 결론 한 줄(`조사 번호/summary`). `observed`, `inferred`, `unverified`, `suggested_action`, `suggested_action_text`, `stop_reason`, `finished_at` |
 | `plan` 설정안 | 승인한 `experiment_versions`, `experiment_products`, `experiment_plan_drafts` | 비교 상품마다 한 줄(`product_code`)에 고른 이유 `reason`. 최소 증가액 한 줄(`min_lift`)에 정한 금액 `min_lift_amount`, AI가 제안한 금액과 이유 `proposed_amount`, `min_lift_reason`. 두 금액이 다르면 마케터가 고친 것이고, 고친 이유는 남아 있지 않다고 답한다. |
 
