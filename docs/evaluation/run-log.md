@@ -18,7 +18,7 @@
 
 ## 1. 무엇을 남기나 [확정] 2026.12.29
 
-계약 8 · v1 · 2026.12.29 · 필드 이름, 타입, 값이 없을 때를 정하고 `job_id`, `request_body`, `response_body`를 더함
+계약 8 · v2 · 2026.12.29 · `runs`에 `experiment_id`를 더함
 
 실행 하나는 요청이나 조사를 AI가 한 번 처리한 것이다. 실패해 다시 하면 실행은 둘이다([시스템 구성](../common/system-architecture.md) 6절). 두 실행은 `job_id`가 같다.
 
@@ -35,6 +35,7 @@
 | 실행 번호 | `run_id` | 정수 | 예 | - | AI worker | 실행을 찾기 |
 | 작업 번호 | `job_id` | 정수 | 아니요 | queue를 거치지 않으면 `null` | AI worker | 같은 작업을 다시 실행한 기록을 묶기 |
 | 이어진 조사나 질문의 번호 | `investigation_id` | 정수 | 아니요 | 이어진 조사나 질문이 없으면 `null` | AI worker | 조사 내용과 잇기 |
+| 실험 번호 | `experiment_id` | 정수 | 아니요 | 이어진 실험이 없으면 `null`. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. | AI worker | 설정안이나 기록 초안을 쓰다 실패한 실험을 찾기 |
 | 하는 일 | `job` | 아래 값 | 예 | - | AI worker | 나눠 보기 |
 | 기준 시각 | `as_of` | 시각 | 예 | - | AI worker | 같은 조건으로 다시 돌리기 |
 | queue에 넣은 시각 | `queued_at` | 시각 | 아니요 | queue를 거치지 않으면 `null` | AI worker | [답변 속도](load-test.md) 1절 |
