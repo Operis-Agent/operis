@@ -50,6 +50,8 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v4 · 2026.12.29 · `price_error`를 행사 상품에만 쓰도록 기준을 고침
+
 계약 3 · v3 · 2026.12.29 · `issue_type`에 `price_change`, `unverified_reason`에 `stopped_early` 추가, `price_error`와 `price_change`를 가르는 기준과 조회 기간을 저장하는 시각을 적음
 
 계약 3 · v2 · 2026.12.29 · 3절에 `sentences`와 `not_checked`인 조사를 저장하는 규칙, 글 칸을 만드는 방법, 같은 `job_id`의 줄이 여럿일 때 읽는 방법 추가
@@ -75,7 +77,7 @@
 | 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
 
 - `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`, `low_stock`, `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
-- **`price_error`와 `price_change`는 코드가 가른다.** [제안] 2026.12.29 할인율이 승인할 때 정한 값과 다르면 `price_error`, 할인 전 가격이 바뀌었으면 `price_change`다. 할인율을 일부러 바꾸면 그날부터 점검이 멈추므로(P-05), 조사에서 보이는 다른 할인율은 실수일 가능성이 크다. 할인 전 가격을 잘못 입력한 것은 도구로 알 수 없어 `price_change`로 남는다.
+- **`price_error`와 `price_change`는 코드가 가른다.** [제안] 2026.12.29 **행사 상품의 할인율이** 승인할 때 정한 값과 다르면 `price_error`다. 할인 전 가격이 바뀐 것과 비행사 상품의 할인율이 바뀐 것은 `price_change`다. 비행사 상품에는 승인할 때 정한 할인율이 없을 수 있어 비교할 값이 없다. 행사 상품의 할인율을 일부러 바꾸면 그날부터 점검이 멈추므로(P-05), 조사에서 보이는 다른 할인율은 실수일 가능성이 크다. 할인 전 가격이나 비행사 상품의 할인율을 잘못 입력한 것은 도구로 알 수 없어 `price_change`로 남는다.
 
 **조회 한 번**
 
