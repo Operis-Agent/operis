@@ -115,7 +115,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `run_id` | `bigint` | 아니요 | 기본 키 |
 | `job_id` | `bigint` | 예 | |
 | `investigation_id` | `bigint` | 예 | `investigations`를 가리킨다. |
-| `experiment_id` | `bigint` | 예 | [제안] 2026.12.29 어느 실험의 작업인지. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. 계약 8에 더하는 칸이라 실험과 검증 담당의 확인이 필요하다. |
+| `experiment_id` | `bigint` | 예 | [제안] 2026.12.29 어느 실험의 작업인지. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. 계약 8 v2에 들어 있다. |
 | `job` | `text` | 아니요 | `investigation`, `chat`, `experiment_plan`, `record_draft`, `auto_scoring` |
 | `as_of` | `timestamptz` | 아니요 | 기준 시각 |
 | `queued_at`, `started_at`, `ended_at` | `timestamptz` | 예 | 실제 시각 |
@@ -259,6 +259,5 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 - [ ] `experiment_plan_drafts`의 칸과, 자료가 없어 답하지 못한 질문을 `no_more_data`로 적는 것. (대화와 A/B 설계)
 - [ ] 대화와 계정을 어느 DB에서 읽을지. 상황별 DB 5개에 따로 생겨서, 다른 상황에서 물은 대화가 홈의 채팅 목록에 보이지 않고 `conversation_id`도 DB마다 겹친다. 계정을 한 곳에서만 읽을지, 채팅 목록이 다섯 DB를 합칠지 보고 있는 상황의 것만 보일지 정한다. (팀, [배포](deployment.md) 5절)
-- [ ] `runs.experiment_id`를 계약 8에 더하는 것. (실험과 검증, [실행 기록](../evaluation/run-log.md) 1절)
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
 - [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
