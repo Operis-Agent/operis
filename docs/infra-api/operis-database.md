@@ -66,8 +66,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 - 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
 - `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
-- **걸린 시간을 재는 칸에는 실제 시각을 넣는다.** `runs`의 `queued_at`, `started_at`, `ended_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
-- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. `document_chunks`, `substitute_confirmations`, `users`는 비어 있으므로 내용도 다시 넣는다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
+- **걸린 시간을 재거나 앞뒤를 가리는 칸에는 실제 시각을 넣는다.** 시연에서 기준 시각을 고정하면 `experiment.clock()`이 늘 같은 값을 주기 때문이다. `runs`의 `queued_at`, `started_at`, `ended_at`과 `conversations.last_viewed_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
+- **시연 DB를 되돌릴 때는 덤프를 넣은 뒤 이 절의 변경을 다시 적용한다.** 받은 덤프에는 새 칸과 새 테이블이 없다. `document_chunks`, `substitute_confirmations`, `users`는 비어 있으므로 내용도 다시 넣는다. 화면의 [되돌리기]가 모든 상황을 함께 되돌리므로 상황별 DB 5개에 모두 넣는다. 적용하는 순서는 [배포](deployment.md) 5절에 적어야 한다.
 
 ### 3-1. 이미 있는 테이블에 더할 칸
 
@@ -115,11 +115,13 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `run_id` | `bigint` | 아니요 | 기본 키 |
 | `job_id` | `bigint` | 예 | |
 | `investigation_id` | `bigint` | 예 | `investigations`를 가리킨다. |
+| `experiment_id` | `bigint` | 예 | [제안] 2026.12.29 어느 실험의 작업인지. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. 계약 8에 더하는 칸이라 실험과 검증 담당의 확인이 필요하다. |
 | `job` | `text` | 아니요 | `investigation`, `chat`, `experiment_plan`, `record_draft`, `auto_scoring` |
 | `as_of` | `timestamptz` | 아니요 | 기준 시각 |
 | `queued_at`, `started_at`, `ended_at` | `timestamptz` | 예 | 실제 시각 |
 | `result` | `text` | 예 | `done`, `failed`. `ended_at`과 함께 비거나 함께 찬다. |
 
+- **설정안이나 기록 초안이 아직 없을 때** 화면은 같은 `experiment_id`와 `job`의 가장 최근 줄을 본다. [제안] `ended_at`이 비어 있으면 쓰는 중이고, `result`가 `failed`이면 쓰지 못한 것이다. 줄이 없으면 아직 시작하지 않았다.
 - `queued_at`은 queue 라이브러리가 남긴 시각을 AI worker가 옮긴다. [제안] Procrastinate는 작업을 넣은 시각을 `procrastinate_events`에 남긴다.
 
 **`calls`** [확정] 2026.12.29
@@ -162,7 +164,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `created_by` | `text` | 아니요 | `users.user_id`와 같은 값 |
 | `created_at` | `timestamptz` | 아니요 | |
 | `completed_at` | `timestamptz` | 예 | [업무 완료로 표시]를 누른 시각. 다시 진행 중으로 바꾸면 `null` |
-| `last_viewed_at` | `timestamptz` | 예 | 이 시각 뒤에 끝난 조사가 있으면 '할 일 남음' 점을 켠다. |
+| `last_viewed_at` | `timestamptz` | 예 | 실제 시각. 이 대화의 조사 가운데 `runs.ended_at`이 이 시각보다 늦은 것이 있으면 '할 일 남음' 점을 켠다. |
 
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
 
@@ -256,5 +258,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 ## 아직 정하지 않은 것
 
 - [ ] `experiment_plan_drafts`의 칸과, 자료가 없어 답하지 못한 질문을 `no_more_data`로 적는 것. (대화와 A/B 설계)
+- [ ] 대화와 계정을 어느 DB에서 읽을지. 상황별 DB 5개에 따로 생겨서, 다른 상황에서 물은 대화가 홈의 채팅 목록에 보이지 않고 `conversation_id`도 DB마다 겹친다. 계정을 한 곳에서만 읽을지, 채팅 목록이 다섯 DB를 합칠지 보고 있는 상황의 것만 보일지 정한다. (팀, [배포](deployment.md) 5절)
+- [ ] `runs.experiment_id`를 계약 8에 더하는 것. (실험과 검증, [실행 기록](../evaluation/run-log.md) 1절)
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
 - [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
