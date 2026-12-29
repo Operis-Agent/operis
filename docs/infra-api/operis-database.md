@@ -46,11 +46,12 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 도구가 걸린 시간 | [실행 기록](../evaluation/run-log.md), [도구](../tools/tools.md) | 3-1 `investigation_queries` [확정] 2026.12.29 |
 | 어느 그룹의 기록이 빠졌는지 | [도구](../tools/tools.md) 1절 | 3-1 `collection_day_coverage` [제안] 이슈 #5 |
 | 실행마다 한 줄, AI를 부를 때마다 한 줄 | [실행 기록](../evaluation/run-log.md) | 3-2 `runs`, `calls` [확정] 2026.12.29 |
-| 등록할 때 고른 프로모션의 번호와 할인율 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
+| 등록할 때 고른 프로모션의 번호 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
 | 대화 번호, 창의 대화와 Agent 업무의 구분, 조사 업무의 실험, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
 | 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 3-2 `answer_check_failures` |
 | AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 3-2 `experiment_plan_drafts` |
 | 승인할 때의 지표와 권장을 고르는 순서 | [실험 설정안](../chat/experiment-plan.md) | 3-1 `experiment_versions.decision_criteria` [제안] 2026.12.29 |
+| 행사 상품마다 승인한 할인율 | [등록과 승인](registration.md), [도구](../tools/tools.md) | 3-1 `experiment_products.discount_bps` [제안] 2026.12.29 |
 | 기록 초안 | [기록 초안](../evaluation/record-draft.md) | 3-2 `record_drafts` |
 | 품절로 내린 상품과 시각(P-03) | [기록 초안](../evaluation/record-draft.md) | 3-2 `removed_products` |
 | 「대체 상품 확인 기록」을 옮긴 표 | [대안 상품](../tools/alternative-products.md) | 3-2 `substitute_confirmations` |
@@ -85,6 +86,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | | `confirmed_issues` | `jsonb` | 아니요 | `{issue_type, product_code, refs}[]`. 없으면 `[]` |
 | | `unverified_reason` | `text` | 예 | 계약 3의 여섯 값. `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
 | `experiment_versions` | `decision_criteria` | `jsonb` | 승인 전에만 | `{metrics, rules}`. `metrics`는 판정에 쓰는 지표의 목록이고 이름은 `daily_check_metrics.metric`과 같다(`promo`, `total`, `nonpromo`). `rules`는 [종료 후 권장](../data-dashboard/final-recommendation.md) 1절의 순서를 차례로 적은 글 목록이다. 코드가 승인할 때 넣는다. |
+| `experiment_products` | `discount_bps` | `integer` | 비교 상품만 | 행사 상품의 승인한 할인율. 단위와 범위는 `experiment_versions.discount_bps`와 같다. 0~10000이고 15%는 1500이다. 할인이 없는 행사 상품은 `0`, 비교 상품은 `null`이다. |
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
@@ -92,6 +94,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
 - **`decision_criteria`에는 다른 칸에 없는 기준만 넣는다.** [제안] 2026.12.29 95% 신뢰구간(`confidence_bps`), 알림까지 이어지는 3일(`alert_streak_days`), 배정 비율의 0.1%(`srm_rule`), 필요한 고객 수의 80%(`power_bps`)는 `experiment_versions`에 이미 칸이 있다. 두 곳에 두면 값이 서로 달라질 수 있다. 기준을 보여줄 때는 이 칸들과 함께 읽는다.
 - **이미 승인된 실험의 `decision_criteria`는 칸을 더할 때 기본값으로 채운다.** [제안] 2026.12.29 승인한 판은 DB가 고치지 못하게 막아 나중에 넣을 수 없다. 채운 뒤 기본값을 지우고, 승인했으면 비울 수 없다는 조건을 건다. 시연 DB '자기잠식 의심'의 사본에서 이 순서로 되는 것을 확인했다.
+- **승인한 할인율은 늘 `experiment_products.discount_bps`에서 읽는다.** [제안] 2026.12.29 한 프로모션 안에서도 상품마다 할인율이 다르다. 시연 DB의 '아우터 특가'는 15%, 20%, 25%이고, 할인이 없는 상품이 섞인 행사도 있다. `experiment_versions.discount_bps`에는 행사 상품의 할인율이 모두 같을 때만 그 값을 넣고, 다르면 `null`로 둔다.
+- **이미 승인된 실험의 상품 할인율은 칸의 형식을 바꾸는 명령(`ALTER COLUMN ... TYPE ... USING`)으로 채운다.** [제안] 2026.12.29 승인한 판의 상품은 `UPDATE`가 막히고, 기본값으로 채우면 비교 상품에도 값이 들어간다. 시연 DB '자기잠식 의심'의 사본에서 행사 상품 5개에만 1500이 들어가고, 그 뒤에는 고치지 못하는 것을 확인했다.
 - **`collection_day_coverage`는 그룹마다 한 줄을 둔다.** 이미 있는 줄은 A와 B 두 줄로 나눈다. `both`는 저장하지 않고, 빠진 시간이 같으면 도구가 `both`로 합친다. 이 테이블을 읽는 조회문은 그룹까지 맞춰야 같은 날을 두 번 세지 않는다.
 
 ### 3-2. 새 테이블
@@ -183,10 +187,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
 
-**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id`는 둘 다 `bigint`이고 둘이 기본 키다.
-
-- **`discount_bps`(`integer`, 비울 수 없음)를 더한다.** [제안] 2026.12.29 그 프로모션의 승인한 할인율이다. 단위와 범위는 `experiment_versions.discount_bps`와 같다. 0~10000이고 15%는 1500이다.
-- **읽는 곳:** 프로모션이 하나면 지금처럼 `experiment_versions.discount_bps`를 읽는다. 여러 개면 이 표에서 프로모션마다 읽고, `experiment_versions.discount_bps`는 `null`로 둔다. 할인율이 모두 같아도 그렇게 한다. [제안] 2026.12.29
+**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id` 두 칸이다. 둘 다 `bigint`이고 둘이 기본 키다. 할인율은 상품마다 달라 `experiment_products`에 둔다(3-1절).
 
 **`experiment_plan_drafts`** [제안] AI의 제안과 마케터가 정한 값을 나눈다(P-57). 마케터가 정한 값은 지금처럼 `experiment_versions`와 `experiment_products`에 둔다.
 
