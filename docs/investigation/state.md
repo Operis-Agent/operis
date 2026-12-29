@@ -37,43 +37,87 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v1 · 2026.12.29 · 필드 이름과 타입, 반대 근거와 확인된 문제의 모양, `unverified_reason`, `kind`, `job_id`, `conversation_id` 추가
+
+**2, 3절이 계약 3이다.** 표와 규칙은 네 명이 함께 정했다. [확정] 2026.12.29 바꾸는 규칙은 [업무 연결과 계약](../업무_연결과_계약.md) 5절을 따른다.
+
+- **키는 늘 모두 둔다.** `null`은 모르거나 해당 없음, `[]`는 없음, `0`은 실제 0이다.
+- 상품은 `PRD-00163` 같은 `product_code`로 적고, 저장할 때 코드가 DB의 `product_id`로 바꾼다. 시각은 ISO 8601 `+09:00`으로 적는다.
+- **`refs`는 조회 결과의 한 줄을 가리킨다.** `[{query_no, row_key}]`이고, `query_no`는 `investigation_queries.seq_no`와 같은 값이다. 이번 조사 안에서만 유일하다. 결과가 0건이면 `row_key`는 `null`이다.
+
 **원인 후보 한 개**
 
-| 칸 | 뜻 | [예시] |
-|---|---|---|
-| 번호와 이름 | 같은 후보를 다음 날에도 같은 번호로 부른다. | `exposure_drop` 볼 기회 감소 |
-| 예상 | 맞다면 보일 것. **자료를 보기 전에** 적는다. [확정] 같이 볼 것 2번 | A에서만 홈 배너 유입이 줄었을 것 |
-| 상태 | **A그룹만 줄어든 이유로 볼 수 있는지.** 남김 `kept`, 제외 `excluded`, 미확인 `unverified` | `kept` |
-| 확인된 문제 [제안] | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 예 / 아니요. 화면에는 '확인된 문제'로 보이고 대안 상품을 보여줄지도 이 값으로 정한다. | 품절: 상태 `excluded`, 확인된 문제 '예' |
-| 근거 | 조회 번호와 한 문장 | 2번 조회: 홈 배너 유입 A 0.021, B 0.213 |
-| 반대 근거 | 예상과 다른 것. 찾아보았는데 없으면 '찾지 못함' [확정] | [채우기] |
-| 미확인인 이유 | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀 가운데 하나. 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. | - |
+| 칸 | 필드 | 타입 | 뜻 | 값이 없을 때 |
+|---|---|---|---|---|
+| 번호와 이름 | `hypothesis_code`, `label` | string | 같은 후보를 다음 날에도 같은 번호로 부른다. [예시] `exposure_drop` 볼 기회 감소 | 없을 수 없음 |
+| 예상 | `expected` | string | 맞다면 보일 것. **자료를 보기 전에** 적는다. [확정] 같이 볼 것 2번 | 없을 수 없음 |
+| 상태 | `status` | `kept`, `excluded`, `unverified` | **A그룹만 줄어든 이유로 볼 수 있는지.** 남김, 제외, 미확인 | 없을 수 없음 |
+| 미확인인 이유 | `unverified_reason` | `query_failed`, `missing`, `low_count`, `permission_denied`, `query_limit` | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀. 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. | `status`가 `unverified`가 아니면 `null` |
+| 근거 | `evidence` | `{refs, note}` | 가리키는 줄과 한 문장 | `refs`는 `[]` |
+| 반대 근거 | `counter_evidence` | `{result, refs, note}` | 예상과 다른 것. `result`는 `found`(찾음), `not_found`(찾아보았는데 없음), `not_checked`(찾지 않음) | `result`는 `not_checked` |
+| 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
+
+- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `other_promo`(다른 행사) 가운데 하나다. **앞의 세 가지만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
 
 **조회 한 번**
 
-| 칸 | 뜻 | 저장할 곳 |
-|---|---|---|
-| 순서 | 몇 번째 조회인지 | `investigation_queries.seq_no` |
-| 도구와 조건 | [도구](../tools/tools.md) 2절의 이름과 조건 | `source`, `params`, `period_from`, `period_to` |
-| 고른 이유 | 비워 둘 수 없다. | `selection_reason` |
-| 결과 | 도구가 돌려준 값 그대로. 답변 검사가 이 값과 숫자를 비교한다. | `result` |
-| 조회 시각 | 기준 시각이 아니라 실제로 조회한 시각인지 정해 적는다. [채우기] | `queried_at` |
+| 칸 | 필드 (`investigation_queries`의 칸) | 타입 | 뜻 | 값이 없을 때 |
+|---|---|---|---|---|
+| 순서 | `seq_no` | integer | 몇 번째 조회인지. 조회 번호와 같다. | 없을 수 없음 |
+| 도구와 조건 | `source`, `params` | string, object | [도구](../tools/tools.md) 2절의 이름과 조건 | 조건이 없으면 `{}` |
+| 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간 | 기간이 없는 도구는 `null` |
+| 고른 이유 | `selection_reason` | string | 왜 이 자료를 골랐는지 | 빈 문자열도 오류 |
+| 결과 | `result` | 계약 1 전체 | 도구가 돌려준 값 그대로. 답변 검사가 이 값과 숫자를 비교한다. | 없을 수 없음 |
+| 조회 시각 | `queried_at` | datetime | **시연 속 시각.** DB의 `experiment.clock()`이 주는 값이다. 실제로 걸린 시간은 [실행 기록](../evaluation/run-log.md)에서 잰다. | 없을 수 없음 |
+
+**[예시]** 원인 후보 한 개
+
+```json
+{
+  "hypothesis_code": "exposure_drop",
+  "label": "볼 기회 감소",
+  "expected": "A에서만 홈 배너 유입이 줄었을 것",
+  "status": "kept",
+  "unverified_reason": null,
+  "evidence": {
+    "refs": [{"query_no": 2, "row_key": "home_banner"}],
+    "note": "홈 배너 유입 A 0.021, B 0.213"
+  },
+  "counter_evidence": {
+    "result": "not_found",
+    "refs": [{"query_no": 2, "row_key": "home_banner"}],
+    "note": "조회가 두 그룹에서 비슷하다는 결과는 없었다."
+  },
+  "confirmed_issues": []
+}
+```
 
 ## 3. 끝난 뒤 저장할 것
 
-이미 있는 칸을 먼저 쓴다. 칸이 없을 때만 새로 부탁한다.
+이미 있는 칸을 먼저 쓴다. 칸이 없을 때만 새로 부탁한다. 따로 적지 않은 칸은 `investigations`에 있다. '모자란 것'은 [Operis DB](../infra-api/operis-database.md) 3절에 부탁한다.
 
-| 저장할 것 | 이미 있는 칸 | 모자란 것 |
-|---|---|---|
-| 앞선 조사와의 연결 | `investigations.prev_investigation_id` | 없음 |
-| 관측, 추정, 미확인 | `observed`, `inferred`, `unverified` | [채우기] |
-| 대응 방향 | `suggested_action`, `suggested_action_text` | 없음 |
-| 멈춘 이유, 남은 의문 | `stop_reason`, `carryover` | 없음 |
-| 원인 후보 | `investigation_hypotheses`의 `hypothesis_code`, `label`, `status`, `evidence` | 예상과 반대 근거를 나눠 적을 칸이 없다. **두 칸을 더한다.** [확정] 이름은 [Operis DB](../infra-api/operis-database.md) 3절에서 정한다. '확인된 문제'를 적을 칸도 없다. |
-| 대외비를 인용했는지 | `contains_confidential`, `confidential_docs` | 없음 |
-| [채우기] | | |
+| 저장할 것 | 칸 | 값이 없을 때 | 모자란 것 |
+|---|---|---|---|
+| 기록 종류 | `kind`: `investigation`(조사), `chat_answer`(질문에 답한 기록) | 없을 수 없음 | **새 칸** |
+| 작업 번호 | `job_id`. queue가 만든 번호를 AI worker가 적는다. | queue를 거치지 않았으면 `null` | **새 칸** |
+| 부탁한 대화 | `conversation_id`. [조사 맡기기](../chat/chat-agent.md) 7절에서 받은 값 | 점검이 시작한 조사는 `null` | **새 칸** |
+| 앞선 조사와의 연결 | `prev_investigation_id` | 첫 조사는 `null` | 없음 |
+| 관측, 추정, 미확인 | `observed`, `inferred`, `unverified` (string) | `null` | 없음 |
+| 대응 방향 | `suggested_action`([조사 순서](flow.md) 5절의 네 가지), `suggested_action_text` | `null` | 없음 |
+| 멈춘 이유 | `stop_reason`: `explained`, `no_more_data`, `query_limit`, `failed` | 진행 중이면 `null` | 없음 |
+| 끝난 시각 | `finished_at` | 진행 중이면 `null` | 없음 |
+| 남은 의문 | `carryover` | `null` | 없음 |
+| 원인 후보 | `investigation_hypotheses`의 `hypothesis_code`, `label`, `status`, `evidence` | 2절 | **새 칸** `expected`, `counter_evidence`, `confirmed_issues`, `unverified_reason`. `evidence`는 text라 `jsonb`로 바꾼다. |
+| 조회 | `investigation_queries` | 2절 | 없음. 도구가 걸린 시간(`duration_ms`)은 [실행 기록](../evaluation/run-log.md)이 부탁한다. |
+| 대외비를 인용했는지 | `contains_confidential`, `confidential_docs` | `false`, 빈 목록 | 없음 |
 
-- **저장하는 때:** 조회할 때마다 저장할지, 끝난 뒤 한 번에 저장할지 [채우기]. 중간에 끊겼을 때 무엇이 남는지도 적는다.
+**저장하는 때**
+
+- **시작할 때** 조사 한 줄을 만든다. `finished_at`과 `stop_reason`은 둘 다 `null`이고, 읽는 쪽은 이것을 '진행 중'으로 본다.
+- **조회할 때마다** `investigation_queries`에 한 줄을 저장한다. 중간에 끊겨도 조회 기록이 남는다.
+- **끝나면** 원인 후보와 결론을 저장하고 `finished_at`과 `stop_reason`을 함께 채운다. DB는 두 칸이 함께 비거나 함께 차 있어야 저장한다.
+- **조사가 실패해도** `stop_reason`을 `failed`로 두고 `finished_at`을 채운다. 조회 기록은 남기고, 결론은 `null`, 후보는 `[]`로 둔다.
+- 프로세스가 꺼져 두 칸을 채우지 못한 조사를 누가 정리할지는 [조사 순서](flow.md) 6절에서 정한다.
 
 ## 끝나는 기준
 
