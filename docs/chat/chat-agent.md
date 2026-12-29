@@ -118,7 +118,7 @@
 
 - **물은 것만 답하고, 이어서 볼 만한 것은 끝에 한 문장으로 묻는다.** [제안] 2026.12.29 [예시] "비행사 상품은 얼마나 줄었어?"에는 금액을 답하고 "왜 줄었는지도 볼까요?"를 붙인다.
 - **질문 하나에 최대 12번 조회한다.** [제안] 2026.12.29 원인 조사와 같은 시작값이고, 돌려 본 뒤 고친다. 답변 검사에서 다시 조회한 것도 넣는다([답변 검사](../tools/answer-check.md) 3절).
-- **횟수를 다 썼는데 모자랄 때는 본 것까지 답한다.** [제안] 2026.12.29 보지 못한 것은 횟수를 다 써서 확인하지 못했다고 '미확인'에 적고, 이어서 볼지 한 문장으로 묻는다. `stop_reason`은 `query_limit`으로 둔다. [예시] "품절과 가격 변경은 없었습니다. 다른 행사는 조회 횟수를 다 써서 확인하지 못했습니다. 다른 행사도 볼까요?"
+- **횟수를 다 썼는데 모자랄 때는 본 것까지 답한다.** [제안] 2026.12.29 보지 못한 것은 횟수를 다 써서 확인하지 못했다고 '미확인'에 적고, 이어서 볼지 한 문장으로 묻는다. `stop_reason`은 `query_limit`으로 두고, 답변 검사에 넘기는 `recorded_reasons`에도 코드가 `query_limit`을 넣는다(계약 4). [예시] "품절과 가격 변경은 없었습니다. 다른 행사는 조회 횟수를 다 써서 확인하지 못했습니다. 다른 행사도 볼까요?"
 - **이 판단이 에이전트와 한 번에 보는 방식의 차이다.** 비교는 [채점](../evaluation/scoring.md) 4절에 있다.
 
 **기억할 값**
@@ -353,7 +353,7 @@
 | 저장할 것 | 넣을 칸 |
 |---|---|
 | 질문, 물은 사람, 답변, 이어받은 값, 대외비 표시 | `investigations`의 `question_text`, `asked_by`, `answer_text`, `context`, `contains_confidential`, `confidential_docs` |
-| 답의 문장마다 붙은 종류와 근거 | `investigations.sentences`. AI가 쓴 답은 [답변 검사](../tools/answer-check.md)를 통과한 문장을 `{text, kind, refs}`로 넣는다. 코드가 넣는 정해진 말(5절)은 null로 둔다. [제안] 2026.12.29 ([State](../investigation/state.md) 3절) |
+| 답의 문장마다 붙은 종류와 근거 | `investigations.sentences`. AI가 쓴 답은 [답변 검사](../tools/answer-check.md)를 통과한 문장을 `{text, kind, refs, unverified_reason}`으로 넣는다. 코드가 넣는 정해진 말(5절)은 null로 둔다. [제안] 2026.12.29 ([State](../investigation/state.md) 3절) |
 | 조회한 자료 | `investigation_queries` |
 | 여러 질문을 한 대화로 묶는 번호 `conversation_id` | `investigations.conversation_id` [확정] 2026.12.29. 대화 하나는 새 테이블 `conversations`의 한 줄이다. [제안] ([Operis DB](../infra-api/operis-database.md) 3절) |
 | 부탁한 조사의 queue 작업 번호 `job_id` | `investigations.job_id` [확정] 2026.12.29 |
