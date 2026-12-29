@@ -69,6 +69,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
 - `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
 - **걸린 시간을 재거나 앞뒤를 가리는 칸에는 실제 시각을 넣는다.** 시연에서 기준 시각을 고정하면 `experiment.clock()`이 늘 같은 값을 주기 때문이다. `runs`의 `queued_at`, `started_at`, `ended_at`과 `conversations.last_viewed_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
+- **AI의 읽기 전용 계정(`AI_DB_URL`)에는 도구가 읽는 새 테이블을 읽을 권한만 준다.** [제안] 2026.12.29 `experiment_version_promotions`, `experiment_plan_drafts`, `substitute_confirmations`, `document_chunks`다. 빠지면 도구가 '권한 없음'을 돌려준다. 비밀번호가 든 `users`와, 볼 수 없는 문서의 내용이 들어 있을 수 있는 `answer_check_failures`에는 주지 않는다. 도구가 읽는 새 테이블이 늘면 권한도 함께 더한다.
 - **시연 DB에는 이 절의 변경을 처음 상태의 덤프를 만들 때 한 번만 적용한다.** [제안] 2026.12.29 받은 덤프에는 새 칸과 새 테이블이 없다. 이 절을 적용하고 `document_chunks`, `substitute_confirmations`, `users`의 내용까지 넣은 덤프를 상황마다 하나씩 만들어 둔다. 되돌릴 때는 만들어 둔 덤프만 다시 넣고 이 절을 다시 적용하지 않는다. 이 절의 칸이나 테이블이 바뀌면 덤프를 다시 만든다. 순서는 [배포](deployment.md) 5절에 있다.
 
 ### 3-1. 이미 있는 테이블에 더할 칸
