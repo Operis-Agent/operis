@@ -102,7 +102,7 @@
 | 정할 것 | 적는 법 |
 |---|---|
 | 사본을 두는 곳과 이름 | 실험과 검증 담당 컴퓨터의 PostgreSQL. 연습 문제는 `practice_01`, 고장은 `fault_01`처럼 짓는다. 숨긴 문제의 DB와 심는 스크립트는 만든 사람만 가지고 있는다. [제안] |
-| 사본을 만드는 법 | 받은 덤프를 한 번 넣은 DB를 `CREATE DATABASE practice_01 TEMPLATE posong_demo_growth`로 복사한다. 하나에 몇 초 걸린다(2026.12.29 확인). 덤프는 16판이고 17판에도 오류 없이 들어갔다. |
+| 사본을 만드는 법 | 받은 덤프를 한 번 넣고 [Operis DB](../infra-api/operis-database.md) 3절의 변경을 적용한 DB를 `CREATE DATABASE practice_01 TEMPLATE posong_demo_growth`로 복사한다. 하나에 몇 초 걸린다(2026.12.29 확인). 덤프는 16판이고 17판에도 오류 없이 들어갔다. |
 | 심을 때 고치는 테이블 | 행동은 `customer_events`, 가격은 `catalog.sku_prices`, 다른 행사는 `marketing`의 테이블 다섯 개. 결제액은 `oms.orders`의 고객만 다른 그룹 고객으로 바꾼다. 주문을 지우지 않으므로 환불, 할인, 재고 기록이 끊기지 않는다. 품절은 `wms.stockout_periods`와 재고 테이블 세 개를 함께 고치고, 그 옵션이 팔리지 않은 때를 고른다. 빠진 기록은 행동 기록을 지우고 `collection_day_coverage`에도 적는다. [제안] |
 | 심는 방법 | SQL 파일 하나로 남겨 언제 돌려도 같은 행이 바뀌게 한다. 연습 문제의 파일은 [practice](practice/) 폴더에 있다. 고를 행은 `md5(event_key)` 순서로 정한다. `customer_events`는 고칠 수 없게 막혀 있으므로 사본에서만 트리거를 잠깐 끄고, 고친 뒤 다시 켠다. |
 | 되돌리는 방법 | 되돌리지 않는다. 사본을 지우고 새로 만든다. [제안] |
@@ -327,7 +327,7 @@
 
 - 11문제 모두 2026.12.29에 사본에 심어 값을 확인했다. 대응 방향은 [조사 순서](../investigation/flow.md) 5절의 규칙(PR #17)대로 골랐다.
 - 05~11번은 다른 AI(Gemini)가 낸 문제에서 고른 것이다. 정답은 그대로 쓰지 않고 2절의 규칙으로 다시 판정했다. [제안]
-- **08, 10, 11번은 덤프에 없는 그룹 칸을 쓴다.** 심는 SQL이 사본의 `collection_day_coverage`에 `arm_code`를 더하고 한 줄을 A와 B로 나눈다([Operis DB](../infra-api/operis-database.md) 3절). 도구가 이 칸을 읽어야 풀 수 있다.
+- **08, 10, 11번은 덤프에 없는 그룹 칸을 쓴다.** [Operis DB](../infra-api/operis-database.md) 3절의 변경을 적용한 사본에는 `arm_code`가 이미 있다. 없는 사본이면 심는 SQL이 더하고 한 줄을 A와 B로 나눈다. 두 경우의 결과가 같은 것을 확인했다(2026.12.29). 도구가 이 칸을 읽어야 풀 수 있다.
 - **주문 기록은 빠뜨리지 않는다.** 주문이 빠진 날은 '집계 문제'라 조사하지 않는다.
 - 결제액이 달라지는 문제는 05, 06, 07번이다. 01~04번의 결제액은 원래 데이터와 같다.
 - 상품과 유입 경로가 맞는지는 후보의 `evidence.refs`가 가리키는 조회의 조건과 줄로 확인한다(계약 3, [State](../investigation/state.md) 2절).
