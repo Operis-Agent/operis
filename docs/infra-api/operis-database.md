@@ -71,6 +71,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - **걸린 시간을 재거나 앞뒤를 가리는 칸에는 실제 시각을 넣는다.** 시연에서 기준 시각을 고정하면 `experiment.clock()`이 늘 같은 값을 주기 때문이다. `runs`의 `queued_at`, `started_at`, `ended_at`과 `conversations.last_viewed_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
 - **AI의 읽기 전용 계정(`AI_DB_URL`)에는 도구가 읽는 새 테이블을 읽을 권한만 준다.** [제안] 2026.12.29 `experiment_version_promotions`, `experiment_plan_drafts`, `substitute_confirmations`, `document_chunks`다. 빠지면 도구가 '권한 없음'을 돌려준다. 비밀번호가 든 `users`와, 볼 수 없는 문서의 내용이 들어 있을 수 있는 `answer_check_failures`에는 주지 않는다. 도구가 읽는 새 테이블이 늘면 권한도 함께 더한다.
 - **시연 DB에는 이 절의 변경을 처음 상태의 덤프를 만들 때 한 번만 적용한다.** [제안] 2026.12.29 받은 덤프에는 새 칸과 새 테이블이 없다. 이 절을 적용하고 `document_chunks`, `substitute_confirmations`, `users`의 내용까지 넣은 덤프를 상황마다 하나씩 만들어 둔다. 되돌릴 때는 만들어 둔 덤프만 다시 넣고 이 절을 다시 적용하지 않는다. 이 절의 칸이나 테이블이 바뀌면 덤프를 다시 만든다. 순서는 [배포](deployment.md) 5절에 있다.
+- **시험용 사본은 처음 상태의 덤프로 만들지 않는다.** [제안] 2026.12.29 미리 저장한 조사가 들어 있어 남은 의문이 문제 풀이에 섞인다. 받은 덤프에 이 절의 변경을 적용하고, 도구가 읽는 `document_chunks`와 `substitute_confirmations`의 내용까지만 넣는다([시험 문제](../evaluation/test-cases.md) 3절).
 
 ### 3-1. 이미 있는 테이블에 더할 칸
 
