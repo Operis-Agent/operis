@@ -123,22 +123,51 @@
 
 ## 3. API 목록
 
-화면설계서의 항목을 하나씩 옮긴다. **한 화면에 API가 여럿이면 줄을 나눈다.**
+화면설계서의 항목을 하나씩 옮긴다. **한 화면에 API가 여럿이면 줄을 나눈다.** 주소, 하는 일, 바로와 접수는 모두 [제안] 2026.12.29이다. 주소의 `{code}`는 캠페인 코드다.
 
 | 화면 | 화면설계서 | 하는 일 | 주소 | 바로 / 접수 | 요구사항 | 자세한 규칙 |
 |---|---|---|---|---|---|---|
-| 로그인 | 4절 | [채우기] | [채우기] | 바로 | N-09 | [보안](../common/security.md) |
-| 캠페인 목록과 배너 일정 | 7.1 | [채우기] | [채우기] | 바로 | R-F01-7 | [등록](registration.md) |
-| 캠페인 등록 | 7.2 | 고를 캠페인 목록 / 프로모션 목록 / 배너와 상품 확인 / 저장 | [채우기] | 바로. 저장하면 설정안을 접수 | R-F01-1~R-F01-6 | [등록](registration.md) |
-| 설정안과 승인 | 7.3, 7.4 | [채우기] | [채우기] | [채우기] | R-F02-1~R-F02-6 | [설정안](../chat/experiment-plan.md) |
-| 모니터링 | 6.1, 6.3, 6.5, 6.7, 6.8 | [채우기] | [채우기] | 바로 | R-F04-1~R-F04-10 | [지표](../data-dashboard/metrics.md) |
-| 알림과 조사 | 6.2, 6.6, 10절 | [채우기] | [채우기] | 바로 | R-F05-5, R-F06-1, R-F06-7~R-F06-9 | [매일 점검](../data-dashboard/daily-check.md) |
-| AI 대화 | 3.3 | [채우기] | [채우기] | 접수 | R-F06-2~R-F06-6, R-F06-11 | [질의응답](../chat/chat-agent.md) |
-| 판단과 이력 | 7.3, 7.4 | [채우기] | [채우기] | 바로 | R-F08-1, R-F08-3, R-F08-4 | [Operis DB](operis-database.md) 4절 |
-| 기록 초안과 최종 결정 | 8절 | [채우기] | [채우기] | [채우기] | R-F07-1~R-F07-6, R-F08-2 | [기록 초안](../evaluation/record-draft.md) |
-| 지난 기록과 조건 견주기 | 9절 | [채우기] | [채우기] | 바로 | R-F08-5 | [Operis DB](operis-database.md) 2절 |
-| 시연 데이터 고르기, 기준 날짜 바꾸기, 처음으로 되돌리기 | 3.4 | [채우기] | [채우기] | [채우기] | N-13, N-14 | [배포](deployment.md) 5절 |
-| 쇼핑몰 홈 | - | 회원의 그룹 묻기 | [채우기] | 바로 | R-F03-1, R-F03-2, R-F03-5 | [고객 배정](assignment.md) |
+| 로그인 | 4절 | 로그인 | `POST /api/session` | 바로 | N-09 | [보안](../common/security.md) |
+| 로그인 | 3.2 | 로그아웃 | `DELETE /api/session` | 바로 | N-09 | [보안](../common/security.md) |
+| 로그인 | 3.2 | 지금 로그인한 사람과 직무 보기 | `GET /api/session` | 바로 | N-09 | [보안](../common/security.md) |
+| 캠페인 목록과 배너 일정 | 7.1 | 캠페인 카드, 상태별 수, 배너 일정을 한 번에 보기 | `GET /api/campaigns` | 바로 | R-F01-7 | [등록](registration.md) |
+| 캠페인 등록 | 7.2 | 고를 캠페인 목록 보기 | `GET /api/campaign-candidates` | 바로 | R-F01-6 | [등록](registration.md) 1절 |
+| 캠페인 등록 | 7.2 | 고른 캠페인의 프로모션, 배너, 상품 보기. 체크한 프로모션을 함께 보내면 등록을 막는 이유와 알릴 것도 준다. | `GET /api/campaign-candidates/{code}` | 바로 | R-F01-1~R-F01-6 | [등록](registration.md) 2, 3절 |
+| 캠페인 등록 | 7.2 | 저장 | `POST /api/campaigns` | 바로. AI의 설정안 쓰기는 접수 | R-F01-1~R-F01-3, R-F02-1 | [등록](registration.md) 3절 |
+| 캠페인 등록 | 7.2 | 승인 전에 프로모션을 더하거나 빼기 | `PUT /api/campaigns/{code}/promotions` | 바로 | R-F01-6 | [등록](registration.md) 4절 |
+| 설정안과 승인 | 7.3 | 캠페인 상세의 요약과 등록한 내용 보기 | `GET /api/campaigns/{code}` | 바로 | R-F01-1, R-F01-2 | [등록](registration.md) |
+| 설정안과 승인 | 7.3 | 설정안 보기 | `GET /api/campaigns/{code}/plan` | 바로 | R-F02-1~R-F02-3, R-F02-5 | [설정안](../chat/experiment-plan.md) |
+| 설정안과 승인 | 7.3, 7.4 | 최소 증가액 고치기, 비교 상품 빼고 더하기 | `PATCH /api/campaigns/{code}/plan` | 바로 | R-F02-2, R-F02-3 | [설정안](../chat/experiment-plan.md) |
+| 설정안과 승인 | 7.4 | 비교 상품으로 더할 상품 보기 | `GET /api/campaigns/{code}/plan/products` | 바로 | R-F02-2 | [설정안](../chat/experiment-plan.md) 4절 |
+| 설정안과 승인 | 7.4 | 수정 요청 보내기 | `POST /api/campaigns/{code}/plan/revisions` | 접수 | R-F02-4 | [설정안](../chat/experiment-plan.md) 6절 |
+| 설정안과 승인 | 7.4 | 승인 | `POST /api/campaigns/{code}/approval` | 바로 | R-F01-4, R-F02-4, R-F02-5 | [등록](registration.md) 3, 4절 |
+| 설정안과 승인 | 7.3 | 승인 취소 | `DELETE /api/campaigns/{code}/approval` | 바로 | R-F02-6 | [등록](registration.md) 4절 |
+| 모니터링 | 6.1, 6.3, 6.5, 6.7, 6.8 | 화면과 설명 팝업의 숫자, 현재 표시를 한 번에 보기 | `GET /api/campaigns/{code}/metrics` | 바로 | R-F04-1~R-F04-10, R-F05-3, R-F05-7 | [지표](../data-dashboard/metrics.md) |
+| 알림과 조사 | 3.2, 6.2, 6.6 | 알림 보기. 종과 메뉴의 알림 수도 이 값을 쓴다. | `GET /api/alerts` | 바로 | R-F05-2, R-F05-4~R-F05-6 | [매일 점검](../data-dashboard/daily-check.md) |
+| 알림과 조사 | 10.2, 10.3 | 날짜별 조사 목록 보기 | `GET /api/campaigns/{code}/investigations` | 바로 | R-F05-5, R-F06-8 | [매일 점검](../data-dashboard/daily-check.md) |
+| 알림과 조사 | 10.2, 10.3 | 조사 하나 보기. 원인 후보, 대안 상품, 근거를 함께 준다. | `GET /api/campaigns/{code}/investigations/{investigation_id}` | 바로 | R-F06-1, R-F06-5~R-F06-9 | [Operis DB](operis-database.md) 3절 |
+| AI 대화 | 3.1 | 채팅 목록 보기. 찾기는 화면이 받은 목록에서 한다. | `GET /api/conversations` | 바로 | N-09 | [Operis DB](operis-database.md) 3절 |
+| AI 대화 | 3.3, 5절 | 새로 묻기 | `POST /api/conversations` | 접수 | R-F06-2~R-F06-6 | [질의응답](../chat/chat-agent.md) |
+| AI 대화 | 3.3, 10절 | 대화 보기. 답마다 근거와 조회 내역을 함께 준다. | `GET /api/conversations/{conversation_id}` | 바로 | R-F06-5, R-F06-6, N-04, N-09 | [질의응답](../chat/chat-agent.md) |
+| AI 대화 | 3.3, 10.1 | 이어 묻기. 다시 조사해 달라는 부탁도 여기로 온다. | `POST /api/conversations/{conversation_id}/questions` | 접수 | R-F06-2, R-F06-11 | [질의응답](../chat/chat-agent.md) |
+| AI 대화 | 3.3, 10.1 | 진행 상황 받기 | `GET /api/jobs/{job_id}/events` | 이어서 보냄(SSE) | R-F06-11 | 2절 |
+| AI 대화 | 10.1 | 업무 완료로 표시하거나 되돌리기, 마지막으로 본 시각 남기기 | `PATCH /api/conversations/{conversation_id}` | 바로 | R-F06-11 | [Operis DB](operis-database.md) 3절 |
+| 판단과 이력 | 7.3 | 이력 보기 | `GET /api/campaigns/{code}/history` | 바로 | R-F08-3, N-05 | [화면](../data-dashboard/screens.md) 3절 |
+| 판단과 이력 | 7.4, 10.2 | 판단 기록이나 '조건이 바뀜' 저장 | `POST /api/campaigns/{code}/decisions` | 바로 | R-F08-1, R-F08-4 | [Operis DB](operis-database.md) 4절 |
+| 판단과 이력 | - | 상품 문제 저장(가격 입력 오류를 바로잡음, 품절로 내림) | `POST /api/campaigns/{code}/product-issues` | 바로 | R-F02-5, R-F08-4 | [화면](../data-dashboard/screens.md) 3절 |
+| 기록 초안과 최종 결정 | 7.3 | 행사 자료 보기 | `GET /api/campaigns/{code}/assets` | 바로 | R-F07-3 | [기록 초안](../evaluation/record-draft.md) 1절 |
+| 기록 초안과 최종 결정 | 7.3 | 행사 자료 저장 | `POST /api/campaigns/{code}/assets` | 바로 | R-F07-3 | [기록 초안](../evaluation/record-draft.md) 1절 |
+| 기록 초안과 최종 결정 | 8.1 | 기록 목록 보기 | `GET /api/records` | 바로 | R-F07-4 | [기록 초안](../evaluation/record-draft.md) |
+| 기록 초안과 최종 결정 | 8.2 | 기록 보기 | `GET /api/campaigns/{code}/record` | 바로 | R-F07-1, R-F07-2, R-F07-5 | [기록 초안](../evaluation/record-draft.md) |
+| 기록 초안과 최종 결정 | 8.3 | 까닭 고치기 | `PATCH /api/campaigns/{code}/record` | 바로 | R-F07-4 | [기록 초안](../evaluation/record-draft.md) 3절 |
+| 기록 초안과 최종 결정 | 8.3 | 내용 확인 | `POST /api/campaigns/{code}/record/confirmation` | 바로 | R-F07-4 | [기록 초안](../evaluation/record-draft.md) 3절 |
+| 기록 초안과 최종 결정 | 8.3 | 최종 결정 저장, 결정 바꾸기 | `POST /api/campaigns/{code}/record/decisions` | 바로 | R-F08-2, R-F08-3 | [기록 초안](../evaluation/record-draft.md) 3절 |
+| 기록 초안과 최종 결정 | 8.2, 8.3 | '복구할 수 없음' 확인 | `POST /api/campaigns/{code}/excluded-days` | 바로. AI의 초안 쓰기는 접수 | R-F07-1, R-F07-6 | [기록 초안](../evaluation/record-draft.md) 3절 |
+| 지난 기록과 조건 견주기 | 9절 | 목록, 상세, 조건 견주기에 쓸 값을 한 번에 보기 | `GET /api/past-records` | 바로 | R-F08-5 | [Operis DB](operis-database.md) 2절 |
+| 시연 데이터 고르기, 기준 날짜 바꾸기 | 3.4 | API가 없다. 화면이 다른 요청에 상황과 날짜를 담는다(1절). | - | - | N-13, N-14 | [배포](deployment.md) 5절 |
+| 처음으로 되돌리기 | 3.4 | 되돌리기 시작 | `POST /api/demo/reset` | 바로. 되돌리는 명령은 따로 돈다. | N-14 | [배포](deployment.md) 5절 |
+| 처음으로 되돌리기 | 3.4 | 되돌리는 중인지, 끝났는지, 어디서 멈췄는지 보기 | `GET /api/demo/reset` | 바로 | N-14 | [배포](deployment.md) 5절 |
+| 쇼핑몰 홈 | - | 회원의 그룹 묻기 | `POST /api/assignments` | 바로 | R-F03-1, R-F03-2, R-F03-5, R-F03-6 | [고객 배정](assignment.md) 4절 |
 
 ## 4. API 카드
 
