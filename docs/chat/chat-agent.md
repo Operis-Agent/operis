@@ -73,11 +73,11 @@
 | 이름 | `find_products` |
 | AI에게 보여줄 설명 | "마케터가 상품을 이름으로 말했을 때 상품 번호를 찾는다. 번호를 짐작해서 쓰지 않는다. 여럿이 나오면 고르지 말고 되묻는다." |
 | 넣는 값 | `name_text`: 질문에서 상품을 가리키는 말 그대로. AI가 넣는다. [예시] "헨더필드 터틀넥" |
-| 읽는 곳 | `catalog.products`의 상품 이름. 행사 상품인지 가리지 않고 모두 본다. |
-| 찾는 방법 | 말을 띄어쓰기로 나눠, 그 낱말이 이름에 모두 들어 있는 상품을 찾는다. 이름의 띄어쓰기는 무시한다. 비교하기 전에 NFC로 맞춘다. 상품 이름에 '니트' 같은 분류가 늘 들어 있는지는 [확인 필요] 시연 DB로 확인한다. 들어 있지 않으면 "헨더필드 니트"를 찾지 못하므로 분류 이름과도 비교한다. |
+| 읽는 곳 | `catalog.products`의 상품 이름과 `catalog.categories.name`의 분류 이름. 행사 상품인지 가리지 않고 모두 본다. |
+| 찾는 방법 | 말을 띄어쓰기로 나눠, 낱말마다 상품 이름이나 분류 이름에 들어 있는 상품을 찾는다. 이름의 띄어쓰기는 무시한다. 비교하기 전에 NFC로 맞춘다. 상품 이름에 분류가 늘 들어 있지는 않다(2026.12.29 실험과 검증 담당이 시연 DB로 확인). `PRD-00092`는 이름이 '루프탄 캐시미어 블렌드 가디건'이라 분류 이름('니트·가디건')까지 봐야 "루프탄 니트"로 찾는다. |
 | 돌려줄 값 | 상품마다 한 줄. `row_key`는 `product_code`, `values`는 `{}`이고 이름은 `product_names`로 준다. 10개까지 주고, 생략한 상품 수는 `next_action`에 적는다. |
 | 못 찾았을 때 | `status: ok`, `rows: []`. 조회에 실패한 것(`query_failed`)과 섞지 않는다. 실패했으면 '미확인'으로 답한다. |
-| 맞는지 확인할 값 | [확인 필요] 시연 DB로 적는다. |
+| 맞는지 확인할 값 | "헨더필드 터틀넥"은 `PRD-00097` 하나, "루프탄 니트"에는 `PRD-00092`가 들어 있다. "디어맨션 니트"는 `PRD-00006`, `PRD-00007`(롱패딩+니트 세트), `PRD-00163` 세 개라 되묻는다. 시연 DB로 확인했다(2026.12.29). |
 
 - 조회 횟수 12번에 넣는다(3절).
 
@@ -223,7 +223,7 @@
 | `result_type` | 읽는 곳 | 줄(`row_key`)과 값(`values`) |
 |---|---|---|
 | `metrics` 지표 | `daily_check_metrics`, `daily_checks` | 행사 상품, 비행사 상품, 전체 상품마다 하루와 쌓인 값을 한 줄씩, 모두 여섯 줄(`promo:daily`, `promo:cumulative`, `non_promo:daily`처럼. 전체 상품은 `all`). `per_customer_a`, `per_customer_b`와 뺀 날짜(`excluded_dates`). 차이, 95% 구간, 판정은 계약 1의 `diff`, `verdict`에 넣는다. 구간이 없으면 판정도 `null`이다. |
-| `criteria` 권장 기준 | `experiment_versions`, `daily_checks`, [종료 후 권장](../data-dashboard/final-recommendation.md) 1절 | 한 줄(`criteria`). 최소 증가액 `min_lift_amount`, 그룹마다 필요한 고객 수 `required_n_per_group`, 그날까지 배정된 고객 수 `customers_a`, `customers_b`, 고르는 순서 `rules`(글 목록) |
+| `criteria` 권장 기준 | `experiment_versions`(승인할 때 저장한 [판정 기준](experiment-plan.md) 포함), `daily_checks` | 한 줄(`criteria`). 최소 증가액 `min_lift_amount`, 그룹마다 필요한 고객 수 `required_n_per_group`, 그날까지 배정된 고객 수 `customers_a`, `customers_b`, 고르는 순서 `rules`(글 목록) |
 | `investigation` 저장된 조사 | `investigations`, `investigation_hypotheses` | 후보마다 한 줄(`조사 번호/후보 번호`). `status`, `evidence_note`, `counter_evidence_result`, `counter_evidence_note`, `confirmed_issues`, `unverified_reason`. 조사마다 결론 한 줄(`조사 번호/summary`). `observed`, `inferred`, `unverified`, `suggested_action`, `suggested_action_text`, `stop_reason`, `finished_at` |
 | `plan` 설정안 | 승인한 `experiment_versions`, `experiment_products`, `experiment_plan_drafts` | 비교 상품마다 한 줄(`product_code`)에 고른 이유 `reason`. 최소 증가액 한 줄(`min_lift`)에 정한 금액 `min_lift_amount`, AI가 제안한 금액과 이유 `proposed_amount`, `min_lift_reason`. 두 금액이 다르면 마케터가 고친 것이고, 고친 이유는 남아 있지 않다고 답한다. |
 
@@ -233,7 +233,11 @@
 - **상품 번호가 나오면 이름도 준다.** `confirmed_issues`에 든 상품과 `plan`의 비교 상품을 `product_names`에 넣는다. 없으면 AI가 번호로 답하거나 이름을 지어낸다. [제안] 2026.12.29
 - 돌려줄 조사가 없으면 `status: ok`, `rows: []`이고, 진행 중인지, 조사하지 못했는지, 조사할 신호가 없던 날인지를 `next_action`에 적는다. 답은 위 표를 따른다.
 - **행사가 끝나기 전에는 `criteria`에 지금 값을 맞춰 '확대'나 '기존안 유지'를 권하지 않는다.** 권장은 종료 후에 정한다(기획서 4-5). 기준이 무엇인지와 지금 값만 알려 준다. 종료일까지 배너를 그대로 두자고 하는 것(5절 Q4)은 이 권장이 아니므로 말해도 된다.
-- `daily_check_metrics`와 `daily_checks`의 칸 이름은 [확인 필요] 시연 DB로 확인한다.
+- **`metrics`와 `criteria`의 값을 읽는 칸** (2026.12.29 실험과 검증 담당이 시연 DB로 확인)
+  - `daily_check_metrics`: `metric`(`promo`, `nonpromo`, `total`)과 `scope`(`day`, `cumulative`)로 줄을 고르고 `a_value`, `b_value`, `diff`, `ci_low`, `ci_high`를 읽는다. 돌려줄 때 `nonpromo`는 `non_promo`, `total`은 `all`, `day`는 `daily`로 바꾼다.
+  - `daily_checks`: 고객 수 `n_a`, `n_b`와 뺀 날짜 `excluded_dates`
+  - 판정을 저장하는 칸은 없다. 95% 구간이 모두 0보다 작으면 `decreased`, 모두 0보다 크면 `increased`, 나머지는 `no_clear_diff`로 코드가 정한다([지표](../data-dashboard/metrics.md) 3절).
+  - 두 테이블은 시연 DB에서 비어 있다. 카드의 '맞는지 확인할 값'은 점검을 돌린 뒤에 맞춰 본다.
 - 조회 횟수 12번에 넣는다(3절).
 
 ## 7. 조사 부탁하기 [확정] D53
@@ -362,6 +366,5 @@
 ## 아직 정하지 않은 것
 
 - [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
-- [ ] 시연 DB로 확인할 것: 상품 이름에 분류가 들어 있는지, '상품 찾기'의 맞는지 확인할 값(1절), `daily_check_metrics`와 `daily_checks`의 칸 이름(6절) (혼자)
 - [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
 - [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
