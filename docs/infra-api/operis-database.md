@@ -211,7 +211,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `changes` | `jsonb` | 예 | AI가 고친 항목의 목록 `{field, before, after}[]`. 첫 제안은 `null`이고, 고친 것이 없으면 `[]` |
 | `created_at` | `timestamptz` | 아니요 | |
 
-- **`changes`에는 AI가 고친 항목만 넣는다.** [제안] 2026.12.29 `field`는 `hypothesis`, `min_lift_amount`, `comparison_products` 가운데 하나다. `before`는 AI가 본 값, `after`는 AI가 고친 값이다. 비교 상품은 두 값 모두 `product_code`의 목록이고, 고른 이유는 `comparison_products` 칸에서 읽는다. 설정안에 넣을 때 API가 `before`와 지금 값을 비교해, 다르면 마케터가 직접 고친 것으로 보고 그대로 둔다([API](api.md) 4절). 비교 상품은 순서를 빼고 비교한다.
+- **`changes`에는 AI가 고친 항목만 넣는다.** [제안] 2026.12.29 `field`는 `hypothesis`, `min_lift_amount`, `comparison_products` 가운데 하나다. `before`는 AI가 본 값, `after`는 AI가 고친 값이다. 비교 상품은 두 값 모두 `product_code`의 목록이고, 고른 이유는 `comparison_products` 칸에서 읽는다. 가설과 최소 증가액은 설정안에 넣을 때 API가 `before`와 지금 값을 비교해, 다르면 마케터가 직접 고친 것으로 보고 그대로 둔다([API](api.md) 4절). 비교 상품은 목록 전체를 비교하지 않는다. `before`와 `after`의 차이에서 AI가 뺀 상품과 더한 상품만 골라 지금 목록에 반영한다. 마케터가 그동안 직접 더하거나 뺀 다른 상품은 그대로 둔다.
 
 **`record_drafts`** [제안] 칸의 이름은 `promotion_records`와 같게 둔다.
 
