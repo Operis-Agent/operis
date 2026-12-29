@@ -63,7 +63,10 @@
 | 현재 재고 `wms.inventories` | 행사가 끝난 뒤의 재고다. |
 | 품절이 풀린 시각 `wms.stockout_periods.ended_at` | 아직 일어나지 않은 재입고를 AI가 미리 안다. |
 
-- 맞는 뷰가 없는 테이블은 발생 시각이 기준 시각보다 앞선 행만 읽는다. 다만 등록 창은 아직 시작하지 않은 행사를 보여주므로 행사 상품과 할인율은 시작일이 뒤인 행도 읽는다. [확정] 2026.12.28
+- 맞는 뷰가 없는 테이블은 발생 시각이 기준 시각보다 앞선 행만 읽는다. [확정] 2026.12.28 다만 아래 세 곳은 아직 시작하지 않은 행사도 봐야 하므로 시작일이 뒤인 행도 읽는다. [확정] 2026.12.29
+  - **등록 창:** 행사 상품과 할인율
+  - **설정안의 비교 상품 후보:** 행사 상품
+  - **대안 상품:** 행사 상품. 할인율은 읽지 않는다. 시작 전인 행사는 `marketing.promotions`의 `starts_at`으로 찾는다.
 - **기준 시각에 맞춘 뷰는 9개다**(2026.12.28 덤프로 확인): `asof_campaigns`, `asof_promotion_status`, `asof_orders`, `asof_order_item_adjustments`, `asof_sales_day_coverage`, `asof_inventories`, `asof_inventory_daily_snapshots`, `asof_stockout_periods`, `asof_exposure_assignments`. 가격, 행사 상품, 할인율, 기획전에는 뷰가 없다.
 - `experiment.demo_as_of()`는 `experiment.demo_clock`에 행이 있어야 값을 준다. 받은 덤프에는 비어 있으므로 시연을 시작할 때 기준 시각을 먼저 넣는다.
 - 장면마다의 기준 시각은 [시연](demo.md) 1절에 있다.
