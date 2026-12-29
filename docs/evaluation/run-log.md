@@ -59,7 +59,7 @@
 | 지시문 버전 | `prompt_version` | 글 | 예 | - | 위와 같음 |
 | 넣은 토큰 | `tokens_in` | 정수 | 아니요 | 모르면 `null` | 비용 |
 | 나온 토큰 | `tokens_out` | 정수 | 아니요 | 모르면 `null` | 비용 |
-| 걸린 시간 | `latency_ms` | 정수. 밀리초 | 아니요 | 모르면 `null` | 속도 |
+| 걸린 시간 | `latency_ms` | 정수. 밀리초 | 예 | - | 속도 |
 | 상태 | `status` | 아래 값 | 예 | - | 시간 초과, 형식이 안 맞음 등을 세기 |
 | 보낸 글 | `request_body` | `jsonb` | 예 | - | 틀린 답을 찾아가 보기 |
 | 받은 글 | `response_body` | `jsonb` | 아니요 | 답을 받지 못했으면 `null` | 위와 같음 |
