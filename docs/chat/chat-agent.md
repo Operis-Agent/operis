@@ -429,7 +429,7 @@
 | 부탁받은 조사인지, 어느 대화에서 부탁했는지 | 부탁한 대화는 `conversation_id`에 적는다. 점검이 시작한 조사는 null이다. 부탁한 말과 사람을 적을 칸은 `investigations`에 이미 있다. 질문에 답한 기록과는 `kind`로 구분한다. 조사는 `investigation`, 질문에 답한 기록은 `chat_answer`다. [확정] 2026.12.29 |
 | 끝낸 업무 표시. 화면의 '업무 완료로 표시'(화면설계서 10.1) | `conversations.completed_at` [제안] |
 | '할 일 남음' 점을 켜고 끌 때 쓰는, 조사 업무를 마지막으로 본 시각(7절) | `conversations.last_viewed_at` [제안]. 부탁한 대화에서 결과를 봤을 때도 조사 업무 줄의 이 시각을 고친다. |
-| AI Assistant 창의 대화인지 Agent 업무인지, 조사 업무가 어느 행사의 것인지(7절) | [확인 필요] `conversations`에 아직 칸이 없다. 없으면 창의 대화도 채팅 목록에 나오고, 점을 켤 조사 업무의 줄을 찾지 못한다. 조사 흐름 담당에게 부탁한다. |
+| AI Assistant 창의 대화인지 Agent 업무인지, 조사 업무가 어느 행사의 것인지(7절) | `conversations.kind`(창의 대화는 `assistant`, Agent 업무는 `task`)와 `conversations.experiment_id`(자기잠식 조사 업무일 때만). 채팅 목록에는 `task`만 보인다. [제안] 2026.12.29 ([Operis DB](../infra-api/operis-database.md) 3절) |
 | 답하지 못한 질문. 다음에 만들 도구를 정할 때 쓴다(예전 설계 3.3-1). | 새 칸을 만들지 않고 `stop_reason`을 `no_more_data`로 둔다. 관측을 하나도 쓰지 못하고 볼 자료가 없다고만 답한 질문에 쓴다. 일부라도 답했으면 `explained`로 두고 못 본 부분은 미확인에 적는다. 도구가 없어서인지 기록이 빠져서인지는 질문 글을 읽어 가른다. [제안] 2026.12.29 |
 | AI가 응답하지 않아 답하지 못한 질문의 표시(5절) | `answer_text`는 null, `stop_reason`은 `failed`이고 `finished_at`을 함께 채운다. [제안] |
 
