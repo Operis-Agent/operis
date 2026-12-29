@@ -46,8 +46,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 도구가 걸린 시간 | [실행 기록](../evaluation/run-log.md), [도구](../tools/tools.md) | 3-1 `investigation_queries` [확정] 2026.12.29 |
 | 어느 그룹의 기록이 빠졌는지 | [도구](../tools/tools.md) 1절 | 3-1 `collection_day_coverage` [제안] 이슈 #5 |
 | 실행마다 한 줄, AI를 부를 때마다 한 줄 | [실행 기록](../evaluation/run-log.md) | 3-2 `runs`, `calls` [확정] 2026.12.29 |
-| 등록할 때 고른 프로모션의 번호 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
-| 대화 번호, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
+| 등록할 때 고른 프로모션의 번호와 할인율 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
+| 대화 번호, 창의 대화와 Agent 업무의 구분, 조사 업무의 실험, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
 | 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 3-2 `answer_check_failures` |
 | AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 3-2 `experiment_plan_drafts` |
 | 승인할 때의 지표와 권장을 고르는 순서 | [실험 설정안](../chat/experiment-plan.md) | 3-1 `experiment_versions.decision_criteria` [제안] 2026.12.29 |
@@ -103,7 +103,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `runs` | AI가 작업을 한 번 처리한 것 | AI worker | 채점, 속도 측정 | `run_id` | 끝날 때 `investigation_id`, `ended_at`, `result`만 채운다. |
 | `calls` | AI를 한 번 부른 것 | AI worker | 채점, 속도 측정 | `run_id`, `seq_no` | 추가만 |
 | `answer_check_failures` | 답변 검사에 한 번 걸린 것 | AI worker | 채점 | `run_id`, `round`, `sentence_index`, `check_name` | 추가만 |
-| `conversations` | 대화 하나(Agent 업무 하나) | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
+| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
 | `experiment_version_promotions` | 실험의 판 하나에 고른 프로모션 하나 | API | API, AI worker, 점검 worker | `version_id`, `promotion_id` | 승인 전에만. `experiment_products`와 같은 트리거를 건다. |
 | `experiment_plan_drafts` | AI가 설정안을 한 번 제안한 것 | AI worker | API | `experiment_id`, `draft_no` | 추가만. 수정 요청을 받으면 새 줄을 넣는다. |
 | `record_drafts` | 실험 하나의 AI 기록 초안 | AI worker | API | `experiment_id` | 추가만. 한 번만 만든다(P-61). |
@@ -164,15 +164,29 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 칸 | 형식 | 비워도 되나 | 조건 |
 |---|---|---|---|
 | `conversation_id` | `bigint` | 아니요 | 기본 키. 첫 질문을 queue에 넣기 전에 API가 만든다. |
+| `kind` | `text` | 아니요 | `assistant`(AI Assistant 창의 대화), `task`(Agent 업무). 채팅 목록에는 `task`만 보인다. |
+| `experiment_id` | `bigint` | 예 | 자기잠식 조사 업무(TK-03)면 조사하는 실험의 번호. 다른 업무와 창의 대화는 `null`이다. 값이 있으면 `kind`는 `task`여야 하고, 같은 실험의 줄은 하나만 둔다. |
 | `title` | `text` | 아니요 | 채팅 목록에 보일 제목 |
-| `created_by` | `text` | 아니요 | `users.user_id`와 같은 값 |
+| `created_by` | `text` | 예 | `users.user_id`와 같은 값. 알림 때문에 만든 조사 업무는 만든 사람이 없어 `null` |
 | `created_at` | `timestamptz` | 아니요 | |
 | `completed_at` | `timestamptz` | 예 | [업무 완료로 표시]를 누른 시각. 다시 진행 중으로 바꾸면 `null` |
-| `last_viewed_at` | `timestamptz` | 예 | 실제 시각. 이 대화의 조사 가운데 `runs.ended_at`이 이 시각보다 늦은 것이 있으면 '할 일 남음' 점을 켠다. |
+| `last_viewed_at` | `timestamptz` | 예 | 실제 시각. '할 일 남음' 점을 켜고 끄는 데 쓴다(아래). |
+
+**'할 일 남음' 점을 켜는 조건** [제안] 2026.12.29 `experiment_id`가 있는 줄(조사 업무)에만 켠다. 같은 실험의 조사(`investigations.kind`가 `investigation`) 가운데 아래 하나에 해당하고, `runs.ended_at`이 `last_viewed_at`보다 늦은 것이 있을 때다. `last_viewed_at`이 `null`이면 아직 보지 않은 것이므로 해당하는 조사가 있으면 켠다.
+
+- 마케터가 부탁한 조사: `conversation_id`가 있다.
+- 알림이 뜬 날의 조사: `check_id`가 가리키는 `daily_checks.alert_sent`가 `true`다.
+
+'관찰 필요'만 뜬 날의 아침 조사로는 켜지 않는다(R-F05-3). 부탁한 대화에서 결과를 봤을 때도 조사 업무 줄의 `last_viewed_at`을 고친다([질의응답](../chat/chat-agent.md) 7절).
+
+- **조사 업무의 줄은 API가 만든다.** [제안] 2026.12.29 조사를 접수할 때 줄이 없으면 만든다. 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만든다. 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
 
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
 
-**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id` 두 칸이다. 둘 다 `bigint`이고 둘이 기본 키다.
+**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id`는 둘 다 `bigint`이고 둘이 기본 키다.
+
+- **`discount_bps`(`integer`, 비울 수 없음)를 더한다.** [제안] 2026.12.29 그 프로모션의 승인한 할인율이다. 단위와 범위는 `experiment_versions.discount_bps`와 같다. 0~10000이고 15%는 1500이다.
+- **읽는 곳:** 프로모션이 하나면 지금처럼 `experiment_versions.discount_bps`를 읽는다. 여러 개면 이 표에서 프로모션마다 읽고, `experiment_versions.discount_bps`는 `null`로 둔다. 할인율이 모두 같아도 그렇게 한다. [제안] 2026.12.29
 
 **`experiment_plan_drafts`** [제안] AI의 제안과 마케터가 정한 값을 나눈다(P-57). 마케터가 정한 값은 지금처럼 `experiment_versions`와 `experiment_products`에 둔다.
 
