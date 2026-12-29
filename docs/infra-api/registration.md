@@ -126,7 +126,7 @@ AI가 쓰는 설정안의 내용은 [실험 설정안](../chat/experiment-plan.m
 | 기간, 가설, 마케터가 정한 최소 증가액, 필요한 고객 수, 승인과 취소 | `experiment_versions` |
 | 두 배너 | `experiment_arms` |
 | 행사 상품과 비교 상품, 고른 이유 | `experiment_products` |
-| 상품마다의 승인한 할인율 | `experiment_products`에 더할 칸 [제안] 2026.12.29 할인이 없는 행사 상품은 0, 비교 상품은 `null`이다. 조사 흐름 담당에게 부탁했다([Operis DB](operis-database.md) 3절). |
+| 상품마다의 승인한 할인율 | 새 칸 `experiment_products.discount_bps`. 15%는 1500이고, 할인이 없는 행사 상품은 0, 비교 상품은 `null`이다([Operis DB](operis-database.md) 3절). [제안] 2026.12.29 |
 | 고른 프로모션 | 하나면 `experiments.promotion_id`, 여러 개면 새 테이블 `experiment_version_promotions`([Operis DB](operis-database.md) 3절) |
 
 ## 6. 확인하는 방법
@@ -141,5 +141,4 @@ AI가 쓰는 설정안의 내용은 [실험 설정안](../chat/experiment-plan.m
 
 - [x] 초안을 만든 뒤 캠페인 DB의 값이나 고른 프로모션이 바뀌면 초안과 AI 설정안에 어떻게 반영할지 → 4절 [제안] 2026.12.29
 - [x] 결재가 끝나지 않은 프로모션도 목록에 보일지 → 1절 [제안] 2026.12.29
-- [ ] 5절의 상품마다 할인율을 저장할 칸이 [Operis DB](operis-database.md)에 생겼는지 (조사 흐름 담당과)
 - [x] 고른 프로모션의 기간이 캠페인의 기간과 다를 때 어느 것을 실험 기간으로 쓸지 → 3절 [제안] 2026.12.29
