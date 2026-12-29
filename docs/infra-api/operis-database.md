@@ -57,7 +57,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 시험 계정과 직무 | [보안](../common/security.md) | 3-2 `users` |
 | 질문, 물은 사람, 답변, 이어받은 값, 조회한 자료 | [질의응답](../chat/chat-agent.md) | 이미 있는 `investigations`, `investigation_queries`로 된다. |
 | AI가 응답하지 않아 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) 5절 | 이미 있는 칸으로 된다. `answer_text`는 `null`, `stop_reason`은 `failed`이고 `finished_at`을 함께 채운다. |
-| 자료가 없어 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) | 이미 있는 `stop_reason`의 `no_more_data`로 찾는다. 새 테이블은 만들지 않는다. |
+| 자료가 없어 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) | 이미 있는 `stop_reason`의 `no_more_data`로 찾는다. 볼 자료가 없다고만 답한 질문에만 쓰고, 일부라도 답했으면 `explained`로 둔다. 새 테이블은 만들지 않는다. |
 | queue(점검 queue, AI queue) | [시스템 구성](../common/system-architecture.md) | 라이브러리가 만드는 테이블을 쓴다. 후보는 Procrastinate다. |
 | 채점 결과 | [채점](../evaluation/scoring.md) | 파일로 두고 테이블은 만들지 않는다. 시연 DB를 되돌리면 함께 지워지기 때문이다. |
 | 행사 중에 저장한 상세 페이지 화면과 부가 자료 | [화면](../data-dashboard/screens.md) | 이미 있는 `record_assets`로 된다. |
@@ -257,7 +257,6 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 ## 아직 정하지 않은 것
 
-- [ ] `experiment_plan_drafts`의 칸과, 자료가 없어 답하지 못한 질문을 `no_more_data`로 적는 것. (대화와 A/B 설계)
 - [ ] 대화와 계정을 어느 DB에서 읽을지. 상황별 DB 5개에 따로 생겨서, 다른 상황에서 물은 대화가 홈의 채팅 목록에 보이지 않고 `conversation_id`도 DB마다 겹친다. 계정을 한 곳에서만 읽을지, 채팅 목록이 다섯 DB를 합칠지 보고 있는 상황의 것만 보일지 정한다. (팀, [배포](deployment.md) 5절)
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
 - [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
