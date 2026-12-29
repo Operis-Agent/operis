@@ -95,7 +95,10 @@
   "status": "kept",
   "unverified_reason": null,
   "evidence": {
-    "refs": [{"query_no": 2, "row_key": "home_banner"}],
+    "refs": [
+      {"query_no": 2, "row_key": "home_banner"},
+      {"query_no": 2, "row_key": "PRD-00163"}
+    ],
     "note": "홈 배너 유입 A 0.021, B 0.213"
   },
   "counter_evidence": {
@@ -106,6 +109,8 @@
   "confirmed_issues": []
 }
 ```
+
+'볼 기회 감소'를 남길 때는 합친 줄과 줄어든 상품 줄을 `evidence.refs`에 모두 넣는다([조사 순서](flow.md) 3절). 위에는 상품을 하나만 적었다.
 
 ## 3. 끝난 뒤 저장할 것
 
