@@ -143,11 +143,11 @@
 |---|---|
 | 하는 쪽 | AI. 대응 방향은 코드가 고름 |
 | 읽는 값 | `check`, `request_text`, `open_questions`, `hypotheses`, `queries`, `stop_reason` |
-| 하는 일 | 코드가 5절대로 대응 방향을 고른다. AI는 관측, 추정, 미확인, 대응 방향의 문장을 쓰고 문장마다 근거를 붙인다. 풀리지 않은 의문을 다음 조사로 넘긴다. |
+| 하는 일 | 코드가 5절대로 대응 방향을 고른다. AI는 관측, 추정, 미확인, 대응 방향의 문장을 쓰고 문장마다 근거를 붙인다. '미확인' 문장에는 그 후보의 이유(`unverified_reason`)를 그대로 옮긴다. 풀리지 않은 의문을 다음 조사로 넘긴다. |
 | 쓰는 값 | `suggested_action`, `sentences`, `open_questions` |
 | 다음 단계 | 10. 답변 검사와 저장 |
 | 잘못됐을 때 | AI가 답하지 않으면 6절대로 `failed`로 끝낸다. |
-| AI에게 줄 지시의 요점 | "조회한 숫자만 쓴다. 원인은 '그럴 수 있다'고만 말한다. 두 그룹이 함께 겪은 일을 A그룹만 줄어든 이유로 말하지 않는다." |
+| AI에게 줄 지시의 요점 | "조회한 숫자만 쓴다. 원인은 '그럴 수 있다'고만 말한다. 두 그룹이 함께 겪은 일을 A그룹만 줄어든 이유로 말하지 않는다. 미확인의 이유는 후보에 적힌 것을 옮기고 새로 고르지 않는다." |
 
 **카드 · 10. 답변 검사와 저장** [제안] 2026.12.29
 
@@ -155,13 +155,15 @@
 |---|---|
 | 하는 쪽 | 코드 + AI |
 | 읽는 값 | `sentences`, `queries`, `hypotheses`, `stop_reason`, `suggested_action`, `open_questions` |
-| 하는 일 | [답변 검사](../tools/answer-check.md)를 부르고, 걸린 문장은 AI가 답변 검사 3절대로 한 번 고친다. 후보의 `evidence.note`와 `counter_evidence.note`도 화면에 보이므로 문장으로 바꿔 함께 검사한다(아래). 통과하면 [State](state.md) 3절대로 저장한다. |
+| 하는 일 | [답변 검사](../tools/answer-check.md)를 부르고, 걸린 문장은 AI가 답변 검사 3절대로 한 번 고친다. 후보의 `evidence.note`와 `counter_evidence.note`도 화면에 보이므로 문장으로 바꿔 함께 검사한다(아래). 코드가 적어 둔 이유(`recorded_reasons`)도 함께 넘긴다(아래). 통과하면 [State](state.md) 3절대로 저장한다. |
 | 쓰는 값 | `sentences`, `hypotheses`(고친 `note`), `check_failures`, `queries`(다시 조회했을 때) |
 | 다음 단계 | 끝. 다시 조회해야 하면 4번을 거쳐 돌아온다. 12번을 다 썼으면 다시 조회하지 않는다. |
 | 잘못됐을 때 | 고친 문장이 또 걸리면 그 문장을 빼고 '미확인'으로 둔다. 검사하지 못하면(`not_checked`) `failed`로 저장한다. |
 | AI에게 줄 지시의 요점 | 여기에 따로 적지 않는다. [답변 검사](../tools/answer-check.md) 3절을 따른다. |
 
-**후보의 `note`를 검사하는 방법** [제안] 2026.12.29 코드가 `note`마다 같은 칸의 `refs`를 붙여 계약 4의 `{text, kind, refs}`로 만들고 `sentences` 뒤에 이어 검사한다. `kind`는 '남김'과 '제외'의 근거, 반대 근거면 `observed`, '미확인'인 후보의 근거면 `unverified`다. 빈 `note`와 `not_checked`인 반대 근거는 넣지 않는다. 고친 글은 원래 `note`에 다시 넣고, 또 걸리면 그 `note`만 비운다. 이 문장들은 `investigations.sentences`에 저장하지 않는다.
+**후보의 `note`를 검사하는 방법** [제안] 2026.12.29 코드가 `note`마다 같은 칸의 `refs`를 붙여 계약 4의 `{text, kind, refs, unverified_reason}`으로 만들고 `sentences` 뒤에 이어 검사한다. `kind`는 '남김'과 '제외'의 근거, 반대 근거면 `observed`, '미확인'인 후보의 근거면 `unverified`다. `unverified`인 문장에는 그 후보의 `unverified_reason`을 옮기고, 나머지는 `null`로 둔다. 빈 `note`와 `not_checked`인 반대 근거는 넣지 않는다. 고친 글은 원래 `note`에 다시 넣고, 또 걸리면 그 `note`만 비운다. 이 문장들은 `investigations.sentences`에 저장하지 않는다.
+
+**`recorded_reasons`를 만드는 방법** [제안] 2026.12.29 답변 검사를 부를 때마다 코드가 새로 만든다. 12번을 다 썼으면 `query_limit`을, `stopped_early`인 후보가 하나라도 있으면 `stopped_early`를 넣는다. 둘 다 아니면 `[]`다. AI가 만들지 않는다.
 
 **카드 · 복사해서 쓰기**
 
