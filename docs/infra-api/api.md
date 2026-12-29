@@ -281,7 +281,8 @@
 - 작업이 끝나면 화면이 설정안을 다시 불러온다(`GET /api/campaigns/{code}/plan`). 아직 넣지 않은 제안이 있으면 API가 먼저 넣고 돌려준다. 등록한 뒤 AI가 처음 쓴 제안도 같다.
 - 이미 승인했으면 넣지 않고 알린다([등록](registration.md) 4절).
 - AI가 고친 항목만 넣는다. 나머지는 마케터가 정한 지금 값을 그대로 둔다([설정안](../chat/experiment-plan.md) 6절).
-- 칸 두 개가 더 필요하다. [가정] 조사팀에 부탁한다. `experiment_plan_drafts.changes`(`jsonb`)에는 AI가 고친 항목과 값을 넣는다. 첫 제안은 `null`이고 모든 항목을 넣는다. `experiment_versions.applied_draft_no`(`integer`)에는 마지막으로 넣은 제안의 번호를 적는다. 아직 넣은 것이 없으면 `null`이다.
+- **AI를 기다리는 동안 마케터가 같은 항목을 직접 고쳤으면 마케터의 값을 그대로 둔다.** AI가 본 값과 지금 값이 다르면 마케터가 고친 것이다. AI의 값은 넣지 않고 "기다리는 동안 직접 고친 항목은 그대로 두었습니다"라고 알린다.
+- 칸 두 개가 더 필요하다. [가정] 조사팀에 부탁한다. `experiment_plan_drafts.changes`(`jsonb`)에는 AI가 고친 항목마다 AI가 본 값과 고친 값을 넣는다. 첫 제안은 `null`이고, 마케터가 이미 넣은 항목을 뺀 나머지를 모두 넣는다. `experiment_versions.applied_draft_no`(`integer`)에는 마지막으로 넣은 제안의 번호를 적는다. 아직 넣은 것이 없으면 `null`이다.
 
 **카드 · 설정안 승인** [제안] 2026.12.29
 
