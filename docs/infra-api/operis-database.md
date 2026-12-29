@@ -47,10 +47,11 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 어느 그룹의 기록이 빠졌는지 | [도구](../tools/tools.md) 1절 | 3-1 `collection_day_coverage` [제안] 이슈 #5 |
 | 실행마다 한 줄, AI를 부를 때마다 한 줄 | [실행 기록](../evaluation/run-log.md) | 3-2 `runs`, `calls` [확정] 2026.12.29 |
 | 등록할 때 고른 프로모션의 번호 | [등록과 승인](registration.md) | 3-2 `experiment_version_promotions` [확정] 2026.12.28 DB 담당자가 권한 방식이다. 시연은 행사가 하나라 급하지 않다. |
-| 대화 번호, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
+| 대화 번호, 창의 대화와 Agent 업무의 구분, 조사 업무의 실험, 끝낸 업무 표시, '할 일 남음' 점 | [질의응답](../chat/chat-agent.md) | 3-2 `conversations` |
 | 답변 검사에서 걸린 문장과 고친 결과 | [답변 검사](../tools/answer-check.md) | 3-2 `answer_check_failures` |
 | AI가 제안한 최소 증가액과 이유 | [실험 설정안](../chat/experiment-plan.md) | 3-2 `experiment_plan_drafts` |
 | 승인할 때의 지표와 권장을 고르는 순서 | [실험 설정안](../chat/experiment-plan.md) | 3-1 `experiment_versions.decision_criteria` [제안] 2026.12.29 |
+| 행사 상품마다 승인한 할인율 | [등록과 승인](registration.md), [도구](../tools/tools.md) | 3-1 `experiment_products.discount_bps` [제안] 2026.12.29 |
 | 기록 초안 | [기록 초안](../evaluation/record-draft.md) | 3-2 `record_drafts` |
 | 품절로 내린 상품과 시각(P-03) | [기록 초안](../evaluation/record-draft.md) | 3-2 `removed_products` |
 | 「대체 상품 확인 기록」을 옮긴 표 | [대안 상품](../tools/alternative-products.md) | 3-2 `substitute_confirmations` |
@@ -85,6 +86,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | | `confirmed_issues` | `jsonb` | 아니요 | `{issue_type, product_code, refs}[]`. 없으면 `[]` |
 | | `unverified_reason` | `text` | 예 | 계약 3의 여섯 값. `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
 | `experiment_versions` | `decision_criteria` | `jsonb` | 승인 전에만 | `{metrics, rules}`. `metrics`는 판정에 쓰는 지표의 목록이고 이름은 `daily_check_metrics.metric`과 같다(`promo`, `total`, `nonpromo`). `rules`는 [종료 후 권장](../data-dashboard/final-recommendation.md) 1절의 순서를 차례로 적은 글 목록이다. 코드가 승인할 때 넣는다. |
+| `experiment_products` | `discount_bps` | `integer` | 비교 상품만 | 행사 상품의 승인한 할인율. 단위와 범위는 `experiment_versions.discount_bps`와 같다. 0~10000이고 15%는 1500이다. 할인이 없는 행사 상품은 `0`, 비교 상품은 `null`이다. |
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
@@ -92,6 +94,8 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
 - **`decision_criteria`에는 다른 칸에 없는 기준만 넣는다.** [제안] 2026.12.29 95% 신뢰구간(`confidence_bps`), 알림까지 이어지는 3일(`alert_streak_days`), 배정 비율의 0.1%(`srm_rule`), 필요한 고객 수의 80%(`power_bps`)는 `experiment_versions`에 이미 칸이 있다. 두 곳에 두면 값이 서로 달라질 수 있다. 기준을 보여줄 때는 이 칸들과 함께 읽는다.
 - **이미 승인된 실험의 `decision_criteria`는 칸을 더할 때 기본값으로 채운다.** [제안] 2026.12.29 승인한 판은 DB가 고치지 못하게 막아 나중에 넣을 수 없다. 채운 뒤 기본값을 지우고, 승인했으면 비울 수 없다는 조건을 건다. 시연 DB '자기잠식 의심'의 사본에서 이 순서로 되는 것을 확인했다.
+- **승인한 할인율은 늘 `experiment_products.discount_bps`에서 읽는다.** [제안] 2026.12.29 한 프로모션 안에서도 상품마다 할인율이 다르다. 시연 DB의 '아우터 특가'는 15%, 20%, 25%이고, 할인이 없는 상품이 섞인 행사도 있다. `experiment_versions.discount_bps`에는 행사 상품의 할인율이 모두 같을 때만 그 값을 넣고, 다르면 `null`로 둔다.
+- **이미 승인된 실험의 상품 할인율은 칸의 형식을 바꾸는 명령(`ALTER COLUMN ... TYPE ... USING`)으로 채운다.** [제안] 2026.12.29 승인한 판의 상품은 `UPDATE`가 막히고, 기본값으로 채우면 비교 상품에도 값이 들어간다. 시연 DB '자기잠식 의심'의 사본에서 행사 상품 5개에만 1500이 들어가고, 그 뒤에는 고치지 못하는 것을 확인했다.
 - **`collection_day_coverage`는 그룹마다 한 줄을 둔다.** 이미 있는 줄은 A와 B 두 줄로 나눈다. `both`는 저장하지 않고, 빠진 시간이 같으면 도구가 `both`로 합친다. 이 테이블을 읽는 조회문은 그룹까지 맞춰야 같은 날을 두 번 세지 않는다.
 
 ### 3-2. 새 테이블
@@ -103,7 +107,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `runs` | AI가 작업을 한 번 처리한 것 | AI worker | 채점, 속도 측정 | `run_id` | 끝날 때 `investigation_id`, `ended_at`, `result`만 채운다. |
 | `calls` | AI를 한 번 부른 것 | AI worker | 채점, 속도 측정 | `run_id`, `seq_no` | 추가만 |
 | `answer_check_failures` | 답변 검사에 한 번 걸린 것 | AI worker | 채점 | `run_id`, `round`, `sentence_index`, `check_name` | 추가만 |
-| `conversations` | 대화 하나(Agent 업무 하나) | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
+| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
 | `experiment_version_promotions` | 실험의 판 하나에 고른 프로모션 하나 | API | API, AI worker, 점검 worker | `version_id`, `promotion_id` | 승인 전에만. `experiment_products`와 같은 트리거를 건다. |
 | `experiment_plan_drafts` | AI가 설정안을 한 번 제안한 것 | AI worker | API | `experiment_id`, `draft_no` | 추가만. 수정 요청을 받으면 새 줄을 넣는다. |
 | `record_drafts` | 실험 하나의 AI 기록 초안 | AI worker | API | `experiment_id` | 추가만. 한 번만 만든다(P-61). |
@@ -164,15 +168,27 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 칸 | 형식 | 비워도 되나 | 조건 |
 |---|---|---|---|
 | `conversation_id` | `bigint` | 아니요 | 기본 키. 첫 질문을 queue에 넣기 전에 API가 만든다. |
+| `kind` | `text` | 아니요 | `assistant`(AI Assistant 창의 대화), `task`(Agent 업무). 채팅 목록에는 `task`만 보인다. |
+| `experiment_id` | `bigint` | 예 | 자기잠식 조사 업무(TK-03)면 조사하는 실험의 번호. 다른 업무와 창의 대화는 `null`이다. 값이 있으면 `kind`는 `task`여야 하고, 같은 실험의 줄은 하나만 둔다. |
 | `title` | `text` | 아니요 | 채팅 목록에 보일 제목 |
-| `created_by` | `text` | 아니요 | `users.user_id`와 같은 값 |
+| `created_by` | `text` | 예 | `users.user_id`와 같은 값. 알림 때문에 만든 조사 업무는 만든 사람이 없어 `null` |
 | `created_at` | `timestamptz` | 아니요 | |
 | `completed_at` | `timestamptz` | 예 | [업무 완료로 표시]를 누른 시각. 다시 진행 중으로 바꾸면 `null` |
-| `last_viewed_at` | `timestamptz` | 예 | 실제 시각. 이 대화의 조사 가운데 `runs.ended_at`이 이 시각보다 늦은 것이 있으면 '할 일 남음' 점을 켠다. |
+| `last_viewed_at` | `timestamptz` | 예 | 실제 시각. '할 일 남음' 점을 켜고 끄는 데 쓴다(아래). |
+
+**'할 일 남음' 점을 켜는 조건** [제안] 2026.12.29 `experiment_id`가 있는 줄(조사 업무)에만 켠다. 같은 실험의 조사(`investigations.kind`가 `investigation`) 가운데 아래 하나에 해당하고, `runs.ended_at`이 `last_viewed_at`보다 늦은 것이 있을 때다. `last_viewed_at`이 `null`이면 아직 보지 않은 것이므로 해당하는 조사가 있으면 켠다.
+
+- 마케터가 부탁한 조사: `conversation_id`가 있다.
+- 알림이 뜬 날의 조사: `check_id`가 가리키는 `daily_checks.alert_sent`가 `true`다.
+
+'관찰 필요'만 뜬 날의 아침 조사로는 켜지 않는다(R-F05-3). 부탁한 대화에서 결과를 봤을 때도 조사 업무 줄의 `last_viewed_at`을 고친다([질의응답](../chat/chat-agent.md) 7절).
+
+- **조사 업무의 줄은 API가 만든다.** [제안] 2026.12.29 조사를 접수할 때 줄이 없으면 만든다. 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만든다. 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
 
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
+- **조사 업무(`experiment_id`가 있는 줄)는 대외비가 들어도 목록에서 가리지 않는다.** [제안] 2026.12.29 여러 사람이 함께 쓰는 줄이라, 통째로 가리면 마케팅팀장이 알림이 뜬 조사를 볼 수 없다. 대신 `confidential_docs`에 보는 사람이 볼 수 없는 문서가 든 질문과 답만 가린다([보안](../common/security.md) 1절). 가린 질문과 답은 API가 화면에 내보내지 않고, 그 사람이 이어서 물을 때 AI에게 주는 앞 대화에도 넣지 않는다. 다른 대화는 보안 1절대로 통째로 가린다.
 
-**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id` 두 칸이다. 둘 다 `bigint`이고 둘이 기본 키다.
+**`experiment_version_promotions`** [확정] 2026.12.28 `version_id`, `promotion_id` 두 칸이다. 둘 다 `bigint`이고 둘이 기본 키다. 할인율은 상품마다 달라 `experiment_products`에 둔다(3-1절).
 
 **`experiment_plan_drafts`** [제안] AI의 제안과 마케터가 정한 값을 나눈다(P-57). 마케터가 정한 값은 지금처럼 `experiment_versions`와 `experiment_products`에 둔다.
 
