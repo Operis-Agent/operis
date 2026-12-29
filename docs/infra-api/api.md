@@ -163,7 +163,7 @@
 | 기록 초안과 최종 결정 | 8.3 | 내용 확인 | `POST /api/campaigns/{code}/record/confirmation` | 바로 | R-F07-4 | [기록 초안](../evaluation/record-draft.md) 3절 |
 | 기록 초안과 최종 결정 | 8.3 | 최종 결정 저장, 결정 바꾸기 | `POST /api/campaigns/{code}/record/decisions` | 바로 | R-F08-2, R-F08-3 | [기록 초안](../evaluation/record-draft.md) 3절 |
 | 기록 초안과 최종 결정 | 8.2, 8.3 | '복구할 수 없음' 확인 | `POST /api/campaigns/{code}/excluded-days` | 바로. AI의 초안 쓰기는 접수 | R-F07-1, R-F07-6 | [기록 초안](../evaluation/record-draft.md) 3절 |
-| 지난 기록과 조건 견주기 | 9절 | 목록, 상세, 조건 견주기에 쓸 값을 한 번에 보기 | `GET /api/past-records` | 바로 | R-F08-5 | [Operis DB](operis-database.md) 2절 |
+| 지난 기록과 조건 견주기 | 9절 | 목록, 상세, 조건 견주기에 쓸 값을 한 번에 보기 | `GET /api/past-records` | 바로 | R-F06-10, R-F08-5 | [Operis DB](operis-database.md) 2절 |
 | 시연 데이터 고르기, 기준 날짜 바꾸기 | 3.4 | API가 없다. 화면이 다른 요청에 상황과 날짜를 담는다(1절). | - | - | N-13, N-14 | [배포](deployment.md) 5절 |
 | 처음으로 되돌리기 | 3.4 | 되돌리기 시작 | `POST /api/demo/reset` | 바로. 되돌리는 명령은 따로 돈다. | N-14 | [배포](deployment.md) 5절 |
 | 처음으로 되돌리기 | 3.4 | 되돌리는 중인지, 끝났는지, 어디서 멈췄는지 보기 | `GET /api/demo/reset` | 바로 | N-14 | [배포](deployment.md) 5절 |
