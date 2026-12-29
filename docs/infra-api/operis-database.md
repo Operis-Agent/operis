@@ -86,7 +86,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
-- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다.
+- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
 - **`collection_day_coverage`는 그룹마다 한 줄을 둔다.** 이미 있는 줄은 A와 B 두 줄로 나눈다. `both`는 저장하지 않고, 빠진 시간이 같으면 도구가 `both`로 합친다. 이 테이블을 읽는 조회문은 그룹까지 맞춰야 같은 날을 두 번 세지 않는다.
 
