@@ -50,7 +50,7 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
-계약 3 · v3 · 2026.12.29 · `issue_type`에 `price_change` 추가
+계약 3 · v3 · 2026.12.29 · `issue_type`에 `price_change`, `unverified_reason`에 `stopped_early` 추가, `price_error`와 `price_change`를 가르는 기준과 조회 기간을 저장하는 시각을 적음
 
 계약 3 · v2 · 2026.12.29 · 3절에 `sentences`와 `not_checked`인 조사를 저장하는 규칙, 글 칸을 만드는 방법, 같은 `job_id`의 줄이 여럿일 때 읽는 방법 추가
 
@@ -60,7 +60,7 @@
 
 - **키는 늘 모두 둔다.** `null`은 모르거나 해당 없음, `[]`는 없음, `0`은 실제 0이다.
 - 상품은 `PRD-00163` 같은 `product_code`로 적고, 저장할 때 코드가 DB의 `product_id`로 바꾼다. 시각은 ISO 8601 `+09:00`으로 적는다.
-- **`refs`는 조회 결과의 한 줄을 가리킨다.** `[{query_no, row_key}]`이고, `query_no`는 `investigation_queries.seq_no`와 같은 값이다. 이번 조사 안에서만 유일하다. 결과가 0건이면 `row_key`는 `null`이다.
+- **`refs`는 조회 결과의 한 줄을 가리킨다.** `[{query_no, row_key}]`이고, `query_no`는 `investigation_queries.seq_no`와 같은 값이다. 이번 조사 안에서만 유일하다. 결과가 0건이면 `row_key`는 `null`이다. 재고처럼 문제가 없어도 상품마다 줄을 주는 도구는 0건이 아니므로 그 상품 줄을 적는다.
 
 **원인 후보 한 개**
 
@@ -69,12 +69,13 @@
 | 번호와 이름 | `hypothesis_code`, `label` | string | 같은 후보를 다음 날에도 같은 번호로 부른다. [예시] `exposure_drop` 볼 기회 감소 | 없을 수 없음 |
 | 예상 | `expected` | string | 맞다면 보일 것. **자료를 보기 전에** 적는다. [확정] 같이 볼 것 2번 | 없을 수 없음 |
 | 상태 | `status` | `kept`, `excluded`, `unverified` | **A그룹만 줄어든 이유로 볼 수 있는지.** 남김, 제외, 미확인 | 없을 수 없음 |
-| 미확인인 이유 | `unverified_reason` | `query_failed`, `missing`, `low_count`, `permission_denied`, `query_limit` | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀. 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. | `status`가 `unverified`가 아니면 `null` |
+| 미확인인 이유 | `unverified_reason` | `query_failed`, `missing`, `low_count`, `permission_denied`, `query_limit`, `stopped_early` | 조회 실패, 기록이 빠짐, 고객 수 적음, 권한 없음, 횟수를 다 씀, 조사가 일찍 멈춤([조사 순서](flow.md) 4절). 앞의 넷은 [도구](../tools/tools.md) 1절의 상태와 같다. `stopped_early`는 [제안] 2026.12.29이다. | `status`가 `unverified`가 아니거나 볼 수 있는 도구가 없는 후보면 `null` |
 | 근거 | `evidence` | `{refs, note}` | 가리키는 줄과 한 문장 | `refs`는 `[]` |
 | 반대 근거 | `counter_evidence` | `{result, refs, note}` | 예상과 다른 것. `result`는 `found`(찾음), `not_found`(찾아보았는데 없음), `not_checked`(찾지 않음) | `result`는 `not_checked` |
 | 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
 
 - `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`, `low_stock`, `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- **`price_error`와 `price_change`는 코드가 가른다.** [제안] 2026.12.29 할인율이 승인할 때 정한 값과 다르면 `price_error`, 할인 전 가격이 바뀌었으면 `price_change`다. 할인율을 일부러 바꾸면 그날부터 점검이 멈추므로(P-05), 조사에서 보이는 다른 할인율은 실수일 가능성이 크다. 할인 전 가격을 잘못 입력한 것은 도구로 알 수 없어 `price_change`로 남는다.
 
 **조회 한 번**
 
@@ -82,7 +83,7 @@
 |---|---|---|---|---|
 | 순서 | `seq_no` | integer | 몇 번째 조회인지. 조회 번호와 같다. | 없을 수 없음 |
 | 도구와 조건 | `source`, `params` | string, object | [도구](../tools/tools.md) 2절의 이름과 조건 | 조건이 없으면 `{}` |
-| 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간 | 기간이 없는 도구는 `null` |
+| 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간. 도구는 날짜로 받고 끝일도 넣어 센다. 저장할 때는 시작일 0시와 **끝일 다음 날 0시**를 넣고, 끝 시각은 기간에 들어가지 않는다. [예시] 1.21~1.27은 `2027-01-21T00:00:00+09:00`, `2027-01-28T00:00:00+09:00`. `experiment_versions.ends_at`과 같은 방법이다. `params`에는 도구에 넣은 날짜를 그대로 둔다. [제안] 2026.12.29 | 기간이 없는 도구는 `null` |
 | 고른 이유 | `selection_reason` | string | 왜 이 자료를 골랐는지 | 빈 문자열도 오류 |
 | 결과 | `result` | 계약 1 전체 | 도구가 돌려준 값 그대로. 답변 검사가 이 값과 숫자를 비교한다. | 없을 수 없음 |
 | 조회 시각 | `queried_at` | datetime | **시연 속 시각.** DB의 `experiment.clock()`이 주는 값이다. 실제로 걸린 시간은 [실행 기록](../evaluation/run-log.md)에서 잰다. | 없을 수 없음 |
