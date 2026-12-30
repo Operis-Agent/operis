@@ -166,6 +166,7 @@
 - **지표의 이름은 '저장된 결과 읽기' 도구와 같게 쓴다**([대화 에이전트](chat-agent.md) 6절). [제안] 2026.12.30 이름이 같아야 AI가 지난번과 이번을 짝지을 수 있다. `promotion_records.metrics`에는 `promo`, `nonpromo`, `total`로 들어 있어, 돌려줄 때 코드가 바꾼다. 기록에 있는 지표는 셋 다 준다. 비행사 상품이 없으면 "지난번에도 행사 상품만 잘 팔렸어?"에 답할 수 없다.
 - **`similarities`의 한 칸:** `field` 조건 이름, `value` 두 행사가 함께 가진 값. 비슷한 점과 다른 점을 함께 보여줘야 해서(R-F06-4) 새로 더한 칸이다. 조건만 넣고 결과는 넣지 않는다. 결과가 닮았는지는 `metrics`의 `comparable`을 보고 말한다. [제안] 2026.12.29
 - **`differences`의 한 칸:** `field` 조건 이름, `past` 그때의 값, `current` 이번의 값.
+- **조건의 이름(`field`)은 네 가지다:** 구좌 `slot_location`, 상품군 `product_category`, 할인율 `discount_rate`, 시기 `season`. [제안] 2026.12.30 화면에서 견주는 조건과 같다(화면설계서 9.3). 상품군은 DB에서 `product_group`이지만, 조회 도구에서는 같은 이름이 행사, 비교, 비행사 상품을 가르는 값이라([도구](../tools/tools.md) 2절) 다르게 부른다. 값은 "니트", "20%"처럼 읽을 수 있는 글로 준다.
 - **기록이 하나도 없을 때** 5절과 같다. `status: ok`, `rows: []`이고 `next_action`에 "과거 사례가 없다고 답한다."를 넣는다.
 
 [예시] `REC-2026-01-KNIT` 한 줄. 이번 행사가 진행 중일 때다.
@@ -189,12 +190,12 @@
        "comparable": false, "reason": "이번 행사가 진행 중이라 기간이 다르다."}
     ],
     "similarities": [
-      {"field": "상품군", "value": "니트"},
-      {"field": "시기", "value": "겨울"}
+      {"field": "product_category", "value": "니트"},
+      {"field": "season", "value": "겨울"}
     ],
     "differences": [
-      {"field": "구좌", "past": "니트 카테고리 상단 배너", "current": "홈 첫 배너"},
-      {"field": "할인율", "past": "20%", "current": "15%"}
+      {"field": "slot_location", "past": "니트 카테고리 상단 배너", "current": "홈 첫 배너"},
+      {"field": "discount_rate", "past": "20%", "current": "15%"}
     ],
     "is_similar": true,
     "security_level": "대외비"
@@ -277,6 +278,6 @@
 
 - [ ] 검색 기술. 시험해 보고 정한다(0절) (혼자)
 - [ ] `[채우기]`로 남은 칸. 3절의 'Gemini로 바꾼 뒤 달라진 곳'과 7, 8절은 검색을 돌려 봐야 채울 수 있다. (혼자)
-- [ ] 6절 `metrics`의 `name`과 `similarities`, `differences`의 `field`에 넣을 이름. 예시는 한국어로 적었다. [지표](../data-dashboard/metrics.md)의 이름과 맞춘다.
+- [x] 6절 `metrics`의 `name`과 `similarities`, `differences`의 `field`에 넣을 이름 → 6절 [제안] 2026.12.30
 - [ ] 개정된 문서 5개의 원문. 문서 담당자가 나중에 전체를 공유한다.
 - [ ] '함께 저장할 값'은 아직 [제안]. 돌려주는 값과 조항 이름표는 2026.12.29에 맞췄다.
