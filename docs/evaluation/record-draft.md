@@ -33,8 +33,8 @@
 | 메인 구좌와 유입 경로 | 자동 | `experiment_arms`, `banners`, `customer_events` | [예시] "1.25 13:00~16:30의 행동 기록이 빠져 유입 수가 실제보다 적음" |
 | 상품 리스트 | 자동 | `experiment_products` | 행사 상품은 비지 않는다. 비교 상품: "비교 상품을 고르지 않음" |
 | 기존과 가격 변동 | 자동 | `catalog.sku_prices`, `marketing.promotion_terms` | "행사 시작 때의 가격 기록이 없어 기존 가격을 알 수 없음" |
-| 상세 페이지 | 조회 수는 자동, 화면은 마케터 | 화면은 `record_assets`(`detail_page`), 조회 고객 수는 `customer_events` | "행사 중에 저장한 화면이 없음. 행사가 끝나 당시 화면을 다시 볼 수 없음" |
-| 부가 자료 | 마케터 | `record_assets`. 줄 수를 세지 않고 `content_text`를 그대로 보여준다. '쿠폰과 광고 없음'도 한 줄로 저장돼 있다. | "행사 중에 저장한 자료가 없음" |
+| 상세 페이지 | 조회 수는 자동, 화면은 마케터 | 화면은 `record_assets`(`detail_page`). 상품마다 `asset_id`가 가장 큰 줄만 쓴다. 조회 고객 수는 `customer_events` | "행사 중에 저장한 화면이 없음. 행사가 끝나 당시 화면을 다시 볼 수 없음" |
+| 부가 자료 | 마케터 | `record_assets`. 줄 수를 세지 않고 글(`content_text`)은 그대로, 글이 없으면 이미지를 보여준다. 같은 자료를 두 번 저장했으면 가장 나중 것, 곧 `asset_id`가 가장 큰 줄만 쓴다. `record_assets`는 고치거나 지울 수 없어 잘못 저장한 줄이 남기 때문이다. 번호로 고르는 것은 시연에서 저장한 시각(`saved_at`)이 같은 줄이 생겨서다([API](../infra-api/api.md) 2절). 종류(`asset_type`), 상품(`product_id`), 배너(`banner_id`)가 모두 같을 때만 같은 자료로 본다. 배너 문구는 A와 B가 한 줄씩이라 종류만 보면 하나가 빠진다. A/B 배너 이미지(`ab_banner`)는 지금 승인된 설정안의 배너 것만 쓴다. 승인을 취소하고 배너를 바꿔도 앞의 줄은 남는다(API 3절). '쿠폰과 광고 없음'도 한 줄로 저장돼 있다. | "행사 중에 저장한 자료가 없음" |
 | A/B 테스트 | 자동 | `experiment_versions`, `assignments` | 비지 않는다. 승인한 실험만 기록을 만든다. |
 | ↳ 배너 오류(P-14) | 자동 | `assignment_errors` | "0건" |
 | ↳ 가격 오류가 있던 상품과 시간 | 자동 | `decision_timeline`(`error_product_code`, `error_started_at`, `error_ended_at`) | "없음" |
