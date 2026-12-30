@@ -186,6 +186,6 @@
 
 ## 아직 정하지 않은 것
 
-- [ ] `experiment_versions`에 지표와 판정 기준을 넣을 칸 더하기 (조사팀과)
+- [x] `experiment_versions`에 지표와 판정 기준을 넣을 칸 더하기 → 조사팀이 [Operis DB](../infra-api/operis-database.md) 3-1절에 `decision_criteria`로 더함
 - [ ] 「대체 상품 확인 기록」의 최신판에서 비교 상품 7개를 MD가 확인했는지 보기(8절) (혼자)
 - [ ] 비교 상품을 9개까지 넣는 것이 다른 행사에도 알맞은지. 돌려 본 뒤 고친다(4절). (혼자)
