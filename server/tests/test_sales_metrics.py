@@ -10,8 +10,8 @@ from datetime import date, datetime, timedelta, timezone
 import psycopg
 import pytest
 
-from operis.data_access.posong.connection import read_posong
-from operis.data_access.posong.sales_metrics import SalesMetrics, Scope, sales_metrics
+from operis.data_access.posong.connection import Scenario, read_posong
+from operis.data_access.posong.sales_metrics import Metric, SalesMetrics, Scope, sales_metrics
 
 KST = timezone(timedelta(hours=9))
 AFTER_END = datetime(2027, 2, 4, 9, tzinfo=KST)
@@ -46,6 +46,54 @@ def spent(result: SalesMetrics, scope: Scope = "cumulative") -> list[float]:
     """전체 상품의 그룹별 결제액 합계."""
     total = result.comparisons["total", scope]
     return [total.a_value * result.n_a, total.b_value * result.n_b]
+
+
+# metrics.md 6절에 적힌 쌓인 차이. 구간을 적지 않은 칸은 차이만 본다.
+DOCUMENTED: list[tuple[Scenario, date, dict[Metric, tuple[int, ...]]]] = [
+    (
+        "offset",
+        date(2027, 1, 27),
+        {"promo": (1908,), "nonpromo": (-2310, -3291, -1328), "total": (-402, -1487, 684)},
+    ),
+    ("offset", LAST_DAY, {"total": (-150, -1243, 943)}),
+    (
+        "growth",
+        LAST_DAY,
+        {"promo": (5535,), "nonpromo": (-304,), "total": (5231, 4071, 6391)},
+    ),
+]
+
+
+@needs_db
+@pytest.mark.parametrize(("scenario", "day", "expected"), DOCUMENTED)
+def test_matches_documented_values(
+    monkeypatch: pytest.MonkeyPatch,
+    scenario: Scenario,
+    day: date,
+    expected: dict[Metric, tuple[int, ...]],
+) -> None:
+    monkeypatch.setenv("AI_DB_URL", os.environ["TEST_DB_URL"])
+    nine_next_morning = datetime(day.year, day.month, day.day, 9, tzinfo=KST) + timedelta(days=1)
+
+    with read_posong(scenario, nine_next_morning) as conn:
+        result = sales_metrics(conn, 1, day).comparisons
+
+    for metric, won in expected.items():
+        c = result[metric, "cumulative"]
+        assert c.ci_low is not None and c.ci_high is not None
+        assert (round(c.diff), round(c.ci_low), round(c.ci_high))[: len(won)] == won
+
+
+@needs_db
+def test_daily_signal_days(conn: psycopg.Connection) -> None:
+    # metrics.md 2절. 행사 상품은 늘고 비행사 상품은 준 날이다.
+    signals = []
+    for day in range(21, 28):
+        c = metrics_at(conn, AFTER_END, date(2027, 1, day)).comparisons
+        if c["promo", "day"].diff > 0 > c["nonpromo", "day"].diff:
+            signals.append(day)
+
+    assert signals == [21, 23, 25, 26, 27]
 
 
 @needs_db
