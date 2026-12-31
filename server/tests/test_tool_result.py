@@ -1,5 +1,6 @@
 import json
 from datetime import UTC, datetime
+from math import nan
 from typing import Any
 
 import pytest
@@ -157,6 +158,8 @@ def test_allowed(change: dict[str, Any]) -> None:
         ({"query_no": 0}, "greater than or equal to 1"),
         ({"as_of": "2027-01-28T09:00:00"}, "timezone"),
         ({"as_of": None}, "as_of는"),
+        ({"rows": [ROW | {"diff": ROW["diff"] | {"value": nan}}]}, "finite number"),
+        ({"rows": [ROW | {"values": {"per_customer_a": nan}}]}, "finite number"),
     ],
 )
 def test_broken_results_are_refused(change: dict[str, Any], message: str) -> None:

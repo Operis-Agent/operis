@@ -25,7 +25,9 @@ EntryPath = Literal["home_banner", "search", "list", "other"]
 
 class _Contract(BaseModel):
     # 받는 쪽이 모르는 칸은 무시한다(docs/업무_연결과_계약.md 5절).
-    model_config = ConfigDict(frozen=True, validate_by_name=True, serialize_by_alias=True)
+    model_config = ConfigDict(
+        frozen=True, validate_by_name=True, serialize_by_alias=True, allow_inf_nan=False
+    )
 
 
 class Diff(_Contract):
