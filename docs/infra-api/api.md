@@ -84,7 +84,7 @@
 2. 진행 상황은 SSE로 보낸다.
 3. 결과가 저장되면 화면이 REST로 가져간다.
 
-마케터가 대화에서 부탁한 조사도 같은 방법으로 진행 상황과 결과를 보여준다(D53). queue에는 API가 아니라 AI worker의 대화 에이전트가 넣는다.
+마케터가 대화에서 부탁한 조사도 같은 방법으로 진행 상황과 결과를 보여준다(D53). queue에는 API가 아니라 AI worker의 대화 에이전트가 넣는다. 그래서 조사의 작업 번호는 질문의 답이 저장된 뒤 화면이 대화를 다시 가져올 때 준다(4절). 화면은 그 번호로 진행 상황을 받고, 끝나면 "부탁한 조사가 끝났습니다"를 보여준다. [제안] 2026.12.31 (issue 74)
 
 **queue에 넣는 값** [제안] 2026.12.31 AI worker는 화면을 모르므로 시작할 때 필요한 값을 작업에 모두 담는다. 빠지면 2월 4일 화면에서 물었는데 1월 28일의 값으로 답할 수 있다.
 
@@ -197,7 +197,7 @@
 
 **보기만 하는 API** [제안] 2026.12.29 로그인한 세 직무가 모두 볼 수 있다. 값이 없을 때와 기준 시각은 1절을 따른다.
 
-**알림, 조사 목록, 조사 하나, 지표의 현재 표시, 이력은 요청의 기준 시각까지의 점검과 조사만 준다.** [제안] 2026.12.31 1월 28일 화면에 미리 저장한 2월의 점검이 보이지 않게 하려는 것이다. 거르는 방법은 [회사 DB](../common/company-db.md) 3절에 있다.
+**알림, 조사 목록, 조사 하나, 지표의 현재 표시, 이력은 요청의 기준 시각까지의 점검과 조사만 준다.** [제안] 2026.12.31 1월 28일 화면에 미리 저장한 2월의 점검이 보이지 않게 하려는 것이다. 판단, 최종 결정, 기록도 기준 시각과 같거나 앞선 것만 준다(issue 74). 거르는 방법은 [회사 DB](../common/company-db.md) 3절에 있다.
 
 | 주소 | 돌려주는 값 | 읽는 곳 |
 |---|---|---|
@@ -208,14 +208,14 @@
 | `GET /api/campaigns/{code}` | 이름, 기간, 상태, 구좌, 두 배너와 연결 페이지, 고른 프로모션, 행사 상품마다 분류, 정가, 할인율, 할인가. 최소 증가액, 진행 단계마다의 날짜. 끝났으면 최종 결정 | `experiments`, `experiment_versions`, `experiment_version_promotions`, `experiment_arms`, `experiment_products`, `decisions`, `catalog.products`, `catalog.sku_prices` |
 | `GET /api/campaigns/{code}/plan` | 가설, 배정, 지표와 판정 기준, 정한 최소 증가액, AI가 제안한 금액과 이유, 필요한 고객 수와 예상 고객 수, 비교 상품과 고른 이유, 뺀 상품. 비어 있는 이유, AI가 고친 것, 캠페인 DB에서 바뀐 것, 승인을 막는 이유, 알릴 것. 승인한 사람과 시각, 끝나지 않은 작업의 번호 | `experiment_versions`, `experiment_products`, `experiment_plan_drafts`. 초안이면 캠페인 DB와 견주어 지금 값으로 바꾼 뒤 준다([등록](registration.md) 4절). |
 | `GET /api/campaigns/{code}/plan/products` | 분류마다 상품 코드, 이름, 가격. 행사 상품과 같은 분류가 먼저다. 행사 상품과 이미 고른 비교 상품은 뺀다. | `catalog.products`, `catalog.categories`, `catalog.sku_prices` |
-| `GET /api/campaigns/{code}/metrics` | 집계 시각, 잠정치인지, 남은 날. 현재 표시(관찰 필요, 자기잠식 의심, 집계 문제, 전체 감소, 실험 종료)와 조건이 바뀐 날. 세 지표와 비교 상품의 A, B, A−B, 95% 신뢰구간, p값, 판정. 누적 결제액, 날짜별 결제액과 A−B, 기록된 사건. 그룹별 고객 수와 비율, 필요한 고객 수, 수집 상태. 구매 과정의 단계별 고객 수와 유입 경로별 조회. 빠진 날과 구간 | [지표](../data-dashboard/metrics.md)의 계산, `daily_checks`, `daily_check_metrics` |
-| `GET /api/alerts` | 알림마다 종류(자기잠식 의심, 집계 문제), 캠페인, 날짜, 집계 기간, 쌓인 차이. 조사가 끝났으면 조사 번호, 조사한 과정, 관측, 추정, 찾아본 과거 사례, 미확인, 대응 방향. 조사하지 못했으면 '조사하지 못함' | `daily_checks`, `daily_check_metrics`, `investigations`, `investigation_queries`, `investigation_hypotheses` |
-| `GET /api/campaigns/{code}/investigations` | 조사마다 번호, 점검한 날, 조사한 시각, 본 것, 정리, 멈춘 이유, 부탁한 조사인지, 상태(조사 중, 끝남, 조사하지 못함) | `investigations`, `investigation_hypotheses`, 아직 시작하지 않은 조사는 queue |
-| `GET /api/campaigns/{code}/investigations/{investigation_id}` | 그날까지 쌓인 세 지표의 차이와 판정. 조사한 과정, 관측, 추정, 찾아본 과거 사례, 미확인, 대응 방향. 원인 후보마다 상태, 확인된 문제, 근거, 본 자료와 고른 이유, '미확인'이면 그 이유. 대안 상품은 어느 상품의 어떤 문제 때문인지와 확인한 시각, 후보와 뺀 상품마다 이유(R-F06-9), 가격, 사이즈별 재고, MD가 확인했는지. 후보가 없으면 찾아보지 않음, 조건에 맞는 상품 없음, 조회하지 못함 가운데 무엇인지. `investigation_queries`에 `alternative_products` 조회가 없으면 찾아보지 않은 것이고, 있으면 그 상품의 마지막 조회에서 `result`의 `status`로 가린다. 문장마다 붙은 조회 내역과 계산 내역 | `daily_check_metrics`, `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates` |
-| `GET /api/conversations` | 대화마다 번호, 제목, 처음 물은 말, 날짜, 완료했는지, '할 일 남음' 점. 볼 수 없는 대화는 뺀다. | `conversations` 가운데 `kind`가 `task`인 줄. 알림이 뜬 실험의 조사 업무가 없으면 만든다([Operis DB](operis-database.md) 3절). |
-| `GET /api/conversations/{conversation_id}` | 제목, 시작한 날, 완료했는지. 질문과 답. 답마다 이어받은 캠페인, 그룹, 기간과 찾아본 자료의 순서. 답의 문장마다 종류와 근거, 펼쳐 볼 계산 내역, 문서 조항, 과거 기록. 부탁한 조사의 결과. 끝나지 않은 질문의 글과 작업 번호. 볼 수 없는 문서를 인용한 질문과 답은 가렸다는 표시만 준다. | `conversations`, `investigations`(이어받은 값은 `context`), `investigation_queries`, 아직 시작하지 않은 질문은 queue |
+| `GET /api/campaigns/{code}/metrics` | 집계 시각, 잠정치인지, 남은 날. 현재 표시(자기잠식 신호 없음, 관찰 필요, 자기잠식 의심, 집계 문제, 전체 감소, 실험 종료)와 조건이 바뀐 날. 세 지표와 비교 상품의 A, B, A−B, 95% 신뢰구간, p값, 판정. 누적 결제액, 날짜별 결제액과 A−B, 기록된 사건. 그룹별 고객 수와 비율, 필요한 고객 수, 수집 상태. 구매 과정의 단계별 고객 수와 유입 경로별 조회. 빠진 날과 구간 | [지표](../data-dashboard/metrics.md)의 계산, `daily_checks`, `daily_check_metrics` |
+| `GET /api/alerts` | 알림마다 종류(자기잠식 의심, 집계 문제), 캠페인, 날짜, 집계 기간, 집계 시각, 쌓인 차이. 조사의 상태(조사 중, 끝남, 조사하지 못함). 끝났으면 조사 번호, 조사한 과정, 관측, 추정, 찾아본 과거 사례, 미확인, 대응 방향. '집계 문제'는 조사하지 않으므로 이유를 준다. 어느 점검을 알림으로 고르는지는 [매일 점검](../data-dashboard/daily-check.md) 3절에 있다. | `daily_checks`, `daily_check_metrics`, `investigations`, `investigation_queries`, `investigation_hypotheses` |
+| `GET /api/campaigns/{code}/investigations` | 조사마다 번호, 점검한 날, 조사한 시각(아침 조사는 점검의 `as_of_at`, 부탁한 조사는 `started_at`), 본 것, 정리, 멈춘 이유, 부탁한 조사인지, 상태(조사 중, 끝남, 조사하지 못함). 끝나지 않은 조사의 작업 번호. 그 캠페인의 조사 업무에 붙은 대화 번호. 아직 없으면 `null` | `investigations`, `investigation_hypotheses`, `conversations`, 아직 시작하지 않은 조사는 queue |
+| `GET /api/campaigns/{code}/investigations/{investigation_id}` | 그날까지 쌓인 세 지표의 차이와 판정, 집계 시각. 조사한 과정, 관측, 추정, 찾아본 과거 사례, 미확인, 대응 방향. 원인 후보마다 상태, 확인된 문제, 근거, 본 자료와 고른 이유, '미확인'이면 그 이유. 대안 상품은 어느 상품의 어떤 문제 때문인지와 확인한 시각, 후보와 뺀 상품마다 이유(R-F06-9), 가격, 사이즈별 재고, MD가 확인했는지. 후보가 없으면 찾아보지 않음, 조건에 맞는 상품 없음, 조회하지 못함 가운데 무엇인지. `investigation_queries`에 `alternative_products` 조회가 없으면 찾아보지 않은 것이고, 있으면 그 상품의 마지막 조회에서 `result`의 `status`로 가린다. 문장마다 붙은 조회 내역과 계산 내역 | `daily_check_metrics`, `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates` |
+| `GET /api/conversations` | 대화마다 번호, 제목, 처음 물은 말, 날짜, 완료했는지, '할 일 남음' 점. 자기잠식 조사 업무면 그 캠페인의 코드. 화면은 이 값이 있으면 조사 화면(TK-03)을 연다. 볼 수 없는 대화는 뺀다. | `conversations` 가운데 `kind`가 `task`인 줄. 알림이 뜬 실험의 조사 업무가 없으면 만든다([Operis DB](operis-database.md) 3절). |
+| `GET /api/conversations/{conversation_id}` | 제목, 시작한 날, 완료했는지. 질문과 답. 답마다 이어받은 캠페인, 그룹, 기간과 찾아본 자료의 순서. 답의 문장마다 종류와 근거, 펼쳐 볼 계산 내역, 문서 조항, 과거 기록. 부탁한 조사의 결과. 끝나지 않았으면 그 조사의 작업 번호. 끝나지 않은 질문의 글과 작업 번호. 볼 수 없는 문서를 인용한 질문과 답은 가렸다는 표시만 준다. | `conversations`, `investigations`(이어받은 값은 `context`), `investigation_queries`, 아직 시작하지 않은 질문과 조사는 queue |
 | `GET /api/jobs/{job_id}/events` | 2절의 `stage`와 `source`. 볼 수 없는 대화의 작업이면 404 | PostgreSQL의 알림. 연결하면 DB와 queue에서 지금 상태를 먼저 읽는다(2절). |
-| `GET /api/campaigns/{code}/history` | 줄마다 시각, 무엇, 누가, 내용. 등록, AI 설정안, 수정 요청, 승인과 취소, 시작, 알림과 그때의 AI 제안, 판단, 조건이 바뀜, 상품 문제, 최종 결정을 시각 순서로 준다. | `decision_timeline`, `removed_products`, `experiments`, `experiment_versions`, `experiment_plan_drafts`, `daily_checks`, `investigations` |
+| `GET /api/campaigns/{code}/history` | 줄마다 시각, 무엇, 누가, 내용. 등록, AI 설정안, 수정 요청, 승인과 취소, 시작, 알림(시각은 점검의 `as_of_at`)과 그때의 AI 제안, 판단, 조건이 바뀜, 상품 문제, 최종 결정을 시각 순서로 준다. | `decision_timeline`, `removed_products`, `experiments`, `experiment_versions`, `experiment_plan_drafts`, `daily_checks`, `investigations` |
 | `GET /api/campaigns/{code}/assets` | 저장할 자료마다 종류, 상품, 배너, 저장했는지, 글, 이미지를 볼 주소. 저장할 수와 저장한 수. 배너 문구는 A와 B를 모두 저장해야 하나로 센다. 이미지의 주소는 이 표 아래를 따른다. | `record_assets`, S3 |
 | `GET /api/records` | Operis로 실험한 캠페인마다 기록의 상태(작성 전, 초안, 확인함, 저장됨), 기간, 쓴 날, 전체 상품의 차이와 판정, AI 권장, 최종 결정. 2026년의 기록 두 건은 지난 기록에만 나온다(화면설계서 8.1, 9.1). | `record_drafts`, `promotion_records`, `decisions` |
 | `GET /api/campaigns/{code}/record` | 기록의 상태와 집계 시각, [기록 초안](../evaluation/record-draft.md) 1절의 모든 항목, 채우지 못한 이유, 마케터가 고쳤는지, 뺀 날, 고객별 기록을 지우는 날. 아직 쓰지 못했으면 빠진 기록 | `record_drafts`나 `promotion_records`, `record_assets`, `decisions`, `excluded_days`, `removed_products` |
@@ -335,10 +335,10 @@
 |---|---|
 | 주소 | `POST /api/conversations` |
 | 할 수 있는 사람 | 세 직무 모두 |
-| 넣는 값 | 질문, 창의 대화인지 Agent 업무인지, 보고 있는 화면의 캠페인, 그룹, 기간([질의응답](../chat/chat-agent.md) 1절) |
+| 넣는 값 | 질문, 창의 대화인지 Agent 업무인지 조사 화면(TK-03)에서 묻는지, 보고 있는 화면의 캠페인, 그룹, 기간([질의응답](../chat/chat-agent.md) 1절) |
 | 돌려주는 값 | 대화 번호와 작업 번호 |
 | 막는 때 | 질문이 빔, 고객 번호가 있음([질의응답](../chat/chat-agent.md) 1절). 막으면 대화도 만들지 않는다. |
-| 읽거나 저장하는 곳 | `conversations`에 한 줄. 제목을 짓는 법은 이 카드 아래에 있다. queue에 질문을 넣는다. 질문은 AI worker가 시작할 때 `investigations`에 저장한다. |
+| 읽거나 저장하는 곳 | `conversations`에 한 줄. 제목을 짓는 법은 이 카드 아래에 있다. queue에 질문을 넣는다. 질문은 AI worker가 시작할 때 `investigations`에 저장한다. **조사 화면에서 물었으면** `experiment_id`를 넣은 조사 업무의 줄을 만든다. 그 실험의 줄이 이미 있으면 새로 만들지 않고 거기에 질문을 넣는다. '잠깐 흔들림'처럼 알림이 없던 행사는 줄이 없어, 이렇게 하지 않으면 조사 화면에서 물을 수 없다. [제안] 2026.12.31 (issue 74) |
 | 두 번 누르면 | 같은 사람이 같은 화면에서 같은 글을 보냈고 앞의 답이 끝나지 않았으면, 앞의 대화 번호와 작업 번호를 돌려준다(2절). |
 
 **채팅의 제목** [제안] 2026.12.29 바로 목록에 보이도록 AI를 부르지 않고 코드가 짓는다.

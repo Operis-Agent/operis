@@ -28,7 +28,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 쇼핑몰(DB에 직접) | `customer_events` [확정] 2026.12.24, `assignment_errors` [확정] 2026.12.28 |
 | API | `assignments` [확정] 2026.12.25, `home_slots`, `banners`, `experiments`, `experiment_versions`, `experiment_arms`, `experiment_products`, `decisions`, `promotion_records`, `record_assets`, `excluded_days` [제안], 새 테이블 `experiment_version_promotions`, `conversations`, `users`, `removed_products` |
 | 점검 worker | `daily_checks`, `daily_check_metrics` |
-| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 새 테이블 `runs`, `calls`, `answer_check_failures`, `experiment_plan_drafts`, `record_drafts` |
+| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 새 테이블 `runs`, `calls`, `answer_check_failures`, `experiment_plan_drafts`, `record_drafts`. `conversations`는 부탁한 조사를 접수할 때 조사 업무의 줄만 [제안] 2026.12.31 |
 | Operis는 읽기만 함 [제안] 2026.12.29 | `collection_day_coverage`. 시연 덤프에 채워져 있고, 고장 시험용 값은 시험 데이터를 만들 때 넣는다. |
 | 문서를 넣는 코드(`ingestion`) [제안] | 새 테이블 `document_chunks`, `substitute_confirmations` |
 
@@ -113,7 +113,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `runs` | AI가 작업을 한 번 처리한 것 | AI worker | 채점, 속도 측정 | `run_id` | 끝날 때 `investigation_id`, `ended_at`, `result`만 채운다. |
 | `calls` | AI를 한 번 부른 것 | AI worker | 채점, 속도 측정 | `run_id`, `seq_no` | 추가만 |
 | `answer_check_failures` | 답변 검사에 한 번 걸린 것 | AI worker | 채점 | `run_id`, `round`, `sentence_index`, `check_name` | 추가만 |
-| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
+| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API, AI worker(부탁한 조사를 접수할 때만) | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
 | `experiment_version_promotions` | 실험의 판 하나에 고른 프로모션 하나 | API | API, AI worker, 점검 worker | `version_id`, `promotion_id` | 승인 전에만. `experiment_products`와 같은 트리거를 건다. |
 | `experiment_plan_drafts` | AI가 설정안을 한 번 제안한 것 | AI worker | API | `experiment_id`, `draft_no` | 추가만. 수정 요청을 받으면 새 줄을 넣는다. |
 | `record_drafts` | 실험 하나의 AI 기록 초안 | AI worker | API | `experiment_id` | 추가만. 한 번만 만든다(P-61). |
@@ -189,7 +189,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 '관찰 필요'만 뜬 날의 아침 조사로는 켜지 않는다(R-F05-3). 부탁한 대화에서 결과를 봤을 때도 조사 업무 줄의 `last_viewed_at`을 고친다([질의응답](../chat/chat-agent.md) 7절).
 
-- **조사 업무의 줄은 API가 만든다.** [제안] 2026.12.29 조사를 접수할 때 줄이 없으면 만든다. 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만든다. 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
+- **조사 업무의 줄은 대부분 API가 만든다.** [제안] 2026.12.29 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만들고, 조사 화면(TK-03)에서 처음 물었는데 줄이 없으면 그때 만든다([API](api.md) 4절). **마케터가 부탁한 조사를 접수할 때만 AI worker가 만든다.** 접수하고 queue에 넣는 것이 API가 아니라 대화 에이전트이기 때문이다. queue에 넣는 것과 한 트랜잭션에서 하고, `created_by`에는 부탁한 사람을 넣는다. 이미 줄이 있는데 '업무 완료'였으면 `completed_at`을 비운다. [제안] 2026.12.31 (issue 74) 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
 
 - **채팅 목록은 지금 보고 있는 상황의 DB에서만 읽는다.** [제안] 2026.12.29 다섯 DB의 목록을 합치지 않는다. 홈은 상황을 고르지 않으므로 `posong_demo_offset`의 목록이다. `conversation_id`는 DB마다 겹칠 수 있어 화면과 API는 늘 상황 이름과 함께 쓴다([배포](deployment.md) 5절).
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
