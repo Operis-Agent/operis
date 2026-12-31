@@ -15,6 +15,7 @@ dependencies = [
 dev = [
     "httpx",
     "import-linter",
+    "pyright",
     "pytest",
     "ruff",
 ]
@@ -28,6 +29,9 @@ packages = ["src/operis"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.pyright]
+include = ["src", "tests"]
 
 [tool.ruff]
 line-length = 100

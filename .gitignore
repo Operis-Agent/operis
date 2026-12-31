@@ -18,6 +18,13 @@ __pycache__/
 
 # posong 데이터
 *.sql
+!docs/evaluation/practice/*.sql
 *.sql.gz
 *.dump
 *.zip
+
+# 사내 문서 원본
+*.pdf
+*.docx
+*.xlsx
+*.csv

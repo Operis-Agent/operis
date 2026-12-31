@@ -1,0 +1,2 @@
+# Windows와 Mac에서 같은 줄바꿈(LF)을 쓴다.
+* text=auto eol=lf
