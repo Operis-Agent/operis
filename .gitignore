@@ -16,6 +16,10 @@ __pycache__/
 .idea/
 .vscode/
 
+# 각자 쓰는 Claude Code 설정
+.claude/settings.local.json
+CLAUDE.local.md
+
 # posong 데이터
 *.sql
 *.sql.gz
