@@ -46,7 +46,7 @@
 - `job`: `investigation` 조사, `chat` 대화, `experiment_plan` 설정안, `record_draft` 기록 초안, `auto_scoring` 자동 채점
 - `result`: `done` 끝남, `failed` 실패
 - 시각은 두 가지다. `as_of`는 시연 속의 **기준 시각**, 나머지 세 개는 걸린 시간을 재는 **실제 시각**이다. 섞지 않는다. 실제 시각에는 DB의 `experiment.clock()`을 쓰지 않는다. 시연 속 시각이 들어간다.
-- `runs`는 AI worker만 쓴다([Operis DB](../infra-api/operis-database.md) 2절). `queued_at`은 queue 라이브러리가 남긴 시각을 옮겨 적는다. 그래서 계약 6에 칸을 더하지 않는다. [제안] 후보인 Procrastinate가 아닌 라이브러리로 정해지면 다시 본다(이슈 #5).
+- `runs`는 AI worker만 쓴다([Operis DB](../infra-api/operis-database.md) 2절). `queued_at`은 queue 라이브러리가 남긴 시각을 옮겨 적는다. 그래서 계약 6에 칸을 더하지 않는다. [제안] 라이브러리는 Procrastinate 3.12.0이고([확정] 2026.12.31), 넣은 시각은 `procrastinate_events`에 남는다([Operis DB](../infra-api/operis-database.md) 3-2절).
 
 **AI를 부를 때마다 한 줄: `calls`**
 
