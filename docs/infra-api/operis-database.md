@@ -131,7 +131,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `investigation_id` | `bigint` | 예 | `investigations`를 가리킨다. |
 | `experiment_id` | `bigint` | 예 | [제안] 2026.12.29 어느 실험의 작업인지. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. 계약 8 v2에 들어 있다. |
 | `job` | `text` | 아니요 | `investigation`, `chat`, `experiment_plan`, `record_draft`, `auto_scoring` |
-| `as_of` | `timestamptz` | 아니요 | 기준 시각 |
+| `as_of` | `timestamptz` | 아니요 | 기준 시각. 작업에 적힌 `as_of`를 옮긴다. 조사는 `target_date` 다음 날 오전 7시다([API](api.md) 2절). |
 | `queued_at`, `started_at`, `ended_at` | `timestamptz` | 예 | 실제 시각 |
 | `result` | `text` | 예 | `done`, `failed`. `ended_at`과 함께 비거나 함께 찬다. |
 

@@ -86,6 +86,19 @@
 
 마케터가 대화에서 부탁한 조사도 같은 방법으로 진행 상황과 결과를 보여준다(D53). queue에는 API가 아니라 AI worker의 대화 에이전트가 넣는다.
 
+**queue에 넣는 값** [제안] 2026.12.31 AI worker는 화면을 모르므로 시작할 때 필요한 값을 작업에 모두 담는다. 빠지면 2월 4일 화면에서 물었는데 1월 28일의 값으로 답할 수 있다.
+
+| 하는 일(`job`) | 넣는 쪽 | 넣는 값 |
+|---|---|---|
+| `investigation` | 점검 worker, 대화 에이전트 | [계약 6](../chat/chat-agent.md)(7절)의 다섯 칸. 기준 시각은 `target_date` 다음 날 오전 7시로 코드가 만든다. |
+| `chat` | API | `as_of`, `conversation_id`, 질문, 물은 사람(`user_id`)과 직무, 보고 있는 화면의 캠페인·그룹·기간 |
+| `experiment_plan` | API | `as_of`, `experiment_id`, 요청한 사람(`user_id`), 수정 요청의 글(처음 쓸 때는 `null`) |
+| `record_draft` | 점검 worker, API, 시연 명령 | `as_of`, `experiment_id` |
+
+- **`as_of`는 요청에 담긴 날짜로 API가 정한다**(1절). 요청 없이 넣는 기록 초안은 넣는 쪽이 정한다. 점검 worker는 넣을 때의 기준 시각이고, 시연 명령은 2.4 9시다([배포](deployment.md) 4절).
+- AI worker는 작업에 적힌 값을 쓰고 `demo_as_of()`를 다시 읽지 않는다. 쓴 값은 `runs.as_of`에 남긴다([Operis DB](operis-database.md) 3-2절).
+- 상황 이름은 넣지 않는다. queue가 상황별 DB 안에 있기 때문이다([배포](deployment.md) 5절).
+
 | 정할 것 | 적는 법 |
 |---|---|
 | 진행 상황에 보낼 말의 종류 | 아래 '진행 상황' [제안] 2026.12.29 |
