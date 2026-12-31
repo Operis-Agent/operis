@@ -59,7 +59,7 @@
 
 ## 저장할 것
 
-- 권장, 이유, 더 확인할 것 → `promotion_records`의 `ai_recommendation`, `ai_reason`, `followup_checks`. 이미 있는 칸으로 된다.
+- 권장, 이유, 더 확인할 것 → 새 테이블 `record_drafts`의 `ai_recommendation`, `ai_reason`, `followup_checks`. 마케터가 저장하거나 확인하면 API가 `promotion_records`의 같은 칸으로 옮긴다([Operis DB](../infra-api/operis-database.md) 2절).
 
 ## 아직 정하지 않은 것
 

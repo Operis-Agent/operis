@@ -1,6 +1,6 @@
 # 조사 순서
 
-쓰는 사람 **조사 흐름** · 이름 [결정 필요] · 상태 목차 · 기준 문서 [기획서](../planning/01_프로젝트_기획서.md) · [업무분담표](../업무분담표.md) 2-1절
+쓰는 사람 **조사 흐름** · 이름 [결정 필요] · 상태 초안 · 기준 문서 [기획서](../planning/01_프로젝트_기획서.md) · [업무분담표](../업무분담표.md) 2-1절
 
 **이 문서가 답할 질문:** 신호가 떴을 때 AI가 원인을 어떻게 좁혀 가고, 언제 멈추는가?
 
@@ -86,9 +86,9 @@
 | 칸 | 내용 |
 |---|---|
 | 하는 쪽 | 코드 |
-| 읽는 값 | queue의 작업, `daily_checks`, `daily_check_metrics`, `experiment_versions.starts_at`, 앞 조사의 `carryover`(1절) |
+| 읽는 값 | queue의 작업, `daily_checks`, `daily_check_metrics`, `experiment_versions`의 `starts_at`과 `ends_at`, 앞 조사의 `carryover`(1절) |
 | 하는 일 | 조사 한 줄을 만들고 시작 자료를 읽는다. 줄을 만들 때 `kind`, `experiment_id`, `check_id`, `job_id`, `conversation_id`를 함께 넣고, 마케터가 부탁했으면 `question_text`와 `asked_by`도 넣는다([State](state.md) 3절). [질의응답](../chat/chat-agent.md) 6, 7절이 진행 중인 조사와 결과를 보여 줄 대화를 이 칸으로 찾기 때문이다. '상품별 결제액'을 비행사 상품으로 한 번, 비교 상품으로 한 번 조회한다. 둘 다 시작일부터 조사하는 날까지다. 상품을 하나씩만 보면 비교 상품을 합친 감소가 가장 크다는 것을 놓칠 수 있다(7절). |
-| 쓰는 값 | `experiment_id`, `investigation_id`, `run_id`, `as_of`, `starts_at`, `check`, `request_text`, `open_questions`, `queries`(처음 두 줄) |
+| 쓰는 값 | `experiment_id`, `investigation_id`, `run_id`, `as_of`, `starts_at`, `ends_at`, `check`, `request_text`, `open_questions`, `queries`(처음 두 줄) |
 | 다음 단계 | 2. 원인 후보 세우기 |
 | 잘못됐을 때 | 점검 결과가 없거나 `data_issue`면 시작하지 않는다. 상품별 결제액 조회가 실패하면 실패한 채로 `queries`에 남기고 계속한다. |
 | AI에게 줄 지시의 요점 | - |
@@ -315,7 +315,7 @@
 | 순서 | 대응 방향 | 저장할 `suggested_action` | 이럴 때 고른다 |
 |---|---|---|---|
 | 1 | 재고나 빠진 기록을 담당자에게 확인 요청하기 | `request_check` | `confirmed_issues`에 `stockout`이나 `price_error`가 있거나, 조사하는 날이 `gaps`에 든다. 상품 문제면 2절에서 찾은 [대안 상품](../tools/alternative-products.md)을 함께 보여준다. |
-| 2 | 종료 후나 다음 행사에서 볼 내용을 적어 두기 | `note_for_later` | `confirmed_issues`에 `price_change`나 `other_promo`가 있거나, 행사 마지막 날의 조사라 더 지켜볼 날이 없다. |
+| 2 | 종료 후나 다음 행사에서 볼 내용을 적어 두기 | `note_for_later` | `confirmed_issues`에 `price_change`나 `other_promo`가 있거나, 행사 마지막 날의 조사라 더 지켜볼 날이 없다. `ends_at`은 끝일 다음 날 0시로 저장돼 있으므로([State](state.md) 2절), `target_date`의 다음 날 0시가 `ends_at`과 같으면 마지막 날이다. [제안] 2026.12.31 (issue 74) |
 | 3 | 종료일까지 유지하며 지켜보기 | `keep_watching` | 위에 해당하지 않는다. |
 | - | 서비스 밖에서 회사 절차로 처리하기 | `external_change` | 자동으로 고르지 않는다. 배너를 꼭 바꿔야 하는지는 사람이 정한다(기획서 5-4). |
 
@@ -331,7 +331,7 @@
 | 자료가 빠져 있음 | 다시 시도하지 않는다. 남은 의문에 적는다. | 미확인 · 이유 '기록이 빠짐' |
 | AI가 답하지 않음(거절, 한도 초과, 틀린 형식도 같다) | [AI를 부르는 코드](ai-client.md) 3절대로 다시 부르고, 그래도 안 되면 조사를 멈춘다. `stop_reason: failed`와 `finished_at`을 함께 저장한다. 조회 기록은 남기고 결론은 비운다. [제안] 2026.12.29 다만 답변 검사가 시킨 다시 조회에서 볼 자료를 고르다가 그러면 멈추지 않고 10번으로 돌아간다(2절 카드 3). [제안] 2026.12.31 | 조사하지 못함 |
 | 조사가 중간에 끊김 | 같은 작업을 다시 실행하면 이어서 하지 않고 새 조사로 처음부터 한다. 끊긴 조사는 먼저 `stop_reason: failed`로 닫고 `finished_at`을 채운다. 조회 기록은 남기고, 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 새 조사는 1절처럼 `failed`가 아닌 가장 최근의 끝난 조사를 이어받는다. `failed`인 조사에는 넘길 의문(`carryover`)이 없기 때문이다. 이미 한 조회를 다시 하지만 중간 상태를 저장하는 코드가 필요 없다. [제안] 2026.12.29 **다시 실행하기 전에 같은 `job_id`로 `failed`가 아닌 끝난 조사가 있는지 먼저 본다.** 있으면 조사하지 않고 작업을 끝낸다. 결과를 저장한 뒤 작업을 끝내기 전에 꺼졌을 때, 같은 조사를 두 번 하지 않게 하려는 것이다. [제안] 2026.12.31 (issue 74) | 다시 실행되는 동안 '진행 중', 다시 실행하지 못하면 조사하지 못함 |
-| 끊긴 뒤 다시 실행되지 않음 | 강제로 꺼진 worker의 작업은 queue에 '실행 중'으로 남고, 그동안 같은 실험의 다음 조사가 막힌다([시스템 구성](../common/system-architecture.md) 2절). 그래서 AI worker가 켜질 때와 일정 시간마다 `get_stalled_jobs()`로 끊긴 작업을 찾아, 조사 줄과 queue의 작업을 함께 `failed`로 닫는다. **조사 줄은 `finished_at`이 비어 있을 때만 닫는다.** 이미 끝난 조사면 줄은 그대로 두고 queue의 작업만 닫으며, `runs.result`가 비어 있으면 조사의 결과에 맞춰 채운다(`stop_reason`이 `failed`면 `failed`, 아니면 `done`). worker의 신호가 30초 없으면 끊긴 것으로 본다(라이브러리의 기본값). 끝나지 않았는데 queue에 기다리거나 실행 중인 작업이 없는 줄도 함께 닫는다. 닫아야 새 조사를 부탁할 수 있다. [제안] 2026.12.31 얼마마다 찾을지는 [확인 필요] | 조사하지 못함 |
+| 끊긴 뒤 다시 실행되지 않음 | 강제로 꺼진 worker의 작업은 queue에 '실행 중'으로 남고, 그동안 같은 실험의 다음 조사가 막힌다([시스템 구성](../common/system-architecture.md) 2절). 그래서 AI worker가 켜질 때와 일정 시간마다 `get_stalled_jobs()`로 끊긴 작업을 찾아, 조사 줄과 queue의 작업을 함께 `failed`로 닫는다. **조사 줄은 `finished_at`이 비어 있을 때만 닫는다.** 이미 끝난 조사면 줄은 그대로 두고 queue의 작업만 닫으며, `runs.result`가 비어 있으면 조사의 결과에 맞춰 채운다(`stop_reason`이 `failed`면 `failed`, 아니면 `done`). **`runs`를 닫을 때는 `result`와 함께 `ended_at`(닫은 실제 시각)과 `investigation_id`도 채운다.** `result`와 `ended_at`은 함께 차야 DB가 받는다([Operis DB](../infra-api/operis-database.md) 3-2절). worker의 신호가 30초 없으면 끊긴 것으로 본다(라이브러리의 기본값). 끝나지 않았는데 queue에 기다리거나 실행 중인 작업이 없는 줄도 함께 닫는다. 닫아야 새 조사를 부탁할 수 있다. [제안] 2026.12.31 얼마마다 찾을지는 [확인 필요] | 조사하지 못함 |
 | 질문에 답하다 끊김(`chat_answer`) | 위와 같이 `failed`로 닫고, 다시 실행하지 않는다. 마케터가 [다시 시도]를 눌러 새 질문으로 보낸다([질의응답](../chat/chat-agent.md) 5절). [제안] 2026.12.29 | 답하지 못했다는 말과 [다시 시도] |
 | 조사 전체가 실패 | 알림은 그대로 보낸다(N-06). | 조사하지 못함([시스템 구성](../common/system-architecture.md) 4절) |
 

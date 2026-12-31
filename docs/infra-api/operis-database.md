@@ -28,7 +28,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 쇼핑몰(DB에 직접) | `customer_events` [확정] 2026.12.24, `assignment_errors` [확정] 2026.12.28 |
 | API | `assignments` [확정] 2026.12.25, `home_slots`, `banners`, `experiments`, `experiment_versions`, `experiment_arms`, `experiment_products`, `decisions`, `promotion_records`, `record_assets`, `excluded_days` [제안], 새 테이블 `experiment_version_promotions`, `conversations`, `users`, `removed_products` |
 | 점검 worker | `daily_checks`, `daily_check_metrics` |
-| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 새 테이블 `runs`, `calls`, `answer_check_failures`, `experiment_plan_drafts`, `record_drafts` |
+| AI worker | `investigations`, `investigation_queries`, `investigation_hypotheses`, `alternative_candidates`, 새 테이블 `runs`, `calls`, `answer_check_failures`, `experiment_plan_drafts`, `record_drafts`. `conversations`는 부탁한 조사를 접수할 때 조사 업무의 줄만 [제안] 2026.12.31 |
 | Operis는 읽기만 함 [제안] 2026.12.29 | `collection_day_coverage`. 시연 덤프에 채워져 있고, 고장 시험용 값은 시험 데이터를 만들 때 넣는다. |
 | 문서를 넣는 코드(`ingestion`) [제안] | 새 테이블 `document_chunks`, `substitute_confirmations` |
 
@@ -95,7 +95,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
-- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
+- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs`에도 `investigation_id`, `ended_at`, `result: failed`를 함께 채운다. `ended_at`은 닫은 실제 시각이다. `result`만 채우면 DB가 거절해 조사도 닫히지 않는다(3-2절). [제안] 2026.12.31 (issue 74) 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
 - **`decision_criteria`에는 다른 칸에 없는 기준만 넣는다.** [제안] 2026.12.29 95% 신뢰구간(`confidence_bps`), 알림까지 이어지는 3일(`alert_streak_days`), 배정 비율의 0.1%(`srm_rule`), 필요한 고객 수의 80%(`power_bps`)는 `experiment_versions`에 이미 칸이 있다. 두 곳에 두면 값이 서로 달라질 수 있다. 기준을 보여줄 때는 이 칸들과 함께 읽는다.
 - **이미 승인된 실험의 `decision_criteria`는 칸을 더할 때 기본값으로 채운다.** [제안] 2026.12.29 승인한 판은 DB가 고치지 못하게 막아 나중에 넣을 수 없다. 채운 뒤 기본값을 지우고, 승인했으면 비울 수 없다는 조건을 건다. 시연 DB '자기잠식 의심'의 사본에서 이 순서로 되는 것을 확인했다.
@@ -113,7 +113,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `runs` | AI가 작업을 한 번 처리한 것 | AI worker | 채점, 속도 측정 | `run_id` | 끝날 때 `investigation_id`, `ended_at`, `result`만 채운다. |
 | `calls` | AI를 한 번 부른 것 | AI worker | 채점, 속도 측정 | `run_id`, `seq_no` | 추가만 |
 | `answer_check_failures` | 답변 검사에 한 번 걸린 것 | AI worker | 채점 | `run_id`, `round`, `sentence_index`, `check_name` | 추가만 |
-| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
+| `conversations` | 대화 하나. AI Assistant 창의 대화이거나 Agent 업무다. | API, AI worker(부탁한 조사를 접수할 때만) | API, AI worker | `conversation_id` | 완료 표시와 마지막으로 본 시각만 고친다. |
 | `experiment_version_promotions` | 실험의 판 하나에 고른 프로모션 하나 | API | API, AI worker, 점검 worker | `version_id`, `promotion_id` | 승인 전에만. `experiment_products`와 같은 트리거를 건다. |
 | `experiment_plan_drafts` | AI가 설정안을 한 번 제안한 것 | AI worker | API | `experiment_id`, `draft_no` | 추가만. 수정 요청을 받으면 새 줄을 넣는다. |
 | `record_drafts` | 실험 하나의 AI 기록 초안 | AI worker | API | `experiment_id` | 추가만. 한 번만 만든다(P-61). |
@@ -189,7 +189,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 '관찰 필요'만 뜬 날의 아침 조사로는 켜지 않는다(R-F05-3). 부탁한 대화에서 결과를 봤을 때도 조사 업무 줄의 `last_viewed_at`을 고친다([질의응답](../chat/chat-agent.md) 7절).
 
-- **조사 업무의 줄은 API가 만든다.** [제안] 2026.12.29 조사를 접수할 때 줄이 없으면 만든다. 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만든다. 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
+- **조사 업무의 줄은 대부분 API가 만든다.** [제안] 2026.12.29 알림이 뜬 실험의 줄이 없으면 채팅 목록을 읽을 때 만들고, 조사 화면(TK-03)에서 처음 물었는데 줄이 없으면 그때 만든다([API](api.md) 4절). **마케터가 부탁한 조사를 접수할 때만 AI worker가 만든다.** 접수하고 queue에 넣는 것이 API가 아니라 대화 에이전트이기 때문이다. queue에 넣는 것과 한 트랜잭션에서 하고, `created_by`에는 부탁한 사람을 넣는다. 이미 줄이 있는데 '업무 완료'였으면 `completed_at`을 비운다. [제안] 2026.12.31 (issue 74) 점검 worker는 이 표에 쓰지 않는다. 같은 실험의 줄을 DB가 하나로 막으므로 동시에 만들어도 둘이 되지 않는다.
 
 - **채팅 목록은 지금 보고 있는 상황의 DB에서만 읽는다.** [제안] 2026.12.29 다섯 DB의 목록을 합치지 않는다. 홈은 상황을 고르지 않으므로 `posong_demo_offset`의 목록이다. `conversation_id`는 DB마다 겹칠 수 있어 화면과 API는 늘 상황 이름과 함께 쓴다([배포](deployment.md) 5절).
 - 대외비가 들었는지는 이 대화의 `investigations` 가운데 `contains_confidential`이 `true`인 줄이 있는지로 안다.
@@ -219,14 +219,14 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 |---|---|---|---|
 | `experiment_id` | `bigint` | 아니요 | 기본 키 |
 | `metrics` | `jsonb` | 아니요 | 작성할 때 고정한 숫자(P-63) |
-| `funnel` | `jsonb` | 예 | |
+| `funnel` | `jsonb` | 예 | 그룹마다 유입 경로별 고객 수와 상품마다 상세 조회 고객 수. 작성할 때 `customer_events`에서 세어 넣는다. 그 기록은 3개월 뒤 지워지기 때문이다([기록 초안](../evaluation/record-draft.md) 1절). [제안] 2026.12.31 |
 | `summary` | `text` | 예 | 줄어든 상품과 이유. AI가 쓴다. |
 | `ai_recommendation` | `text` | 아니요 | `expand`, `keep`, `hold`. 규칙 코드가 정한다. |
 | `ai_reason`, `followup_checks` | `text` | 예 | |
 | `empty_reasons` | `jsonb` | 아니요 | `{항목: 이유}`. 채우지 못한 항목이 없으면 `{}` (R-F07-1) |
 | `as_of_at`, `created_at` | `timestamptz` | 아니요 | |
 
-- 마케터가 처음 [저장]을 누르면 API가 초안을 `promotion_records`에 `ai_draft`로 옮기고 고친 글을 넣는다. 그 뒤에는 거기서 고치고, 확인하면 `confirmed`로 바꾼다(2절). `ai_draft`인 동안 숫자는 그대로 두고 글만 고칠 수 있게 하는 트리거가 이미 있다.
+- 마케터가 처음 [저장]을 누르면 API가 초안을 `promotion_records`에 `ai_draft`로 옮기고 고친 글을 넣는다. **이때 API가 기록 번호 `record_code`를 만든다.** 캠페인 코드의 `CMP`를 `REC`로 바꾼 값이다. [예시] `CMP-2027-WK` → `REC-2027-WK`. 이 칸은 비울 수 없고 기본값도 없어, 만들지 않으면 DB가 저장을 거절한다(2026.12.31 시연 덤프로 확인). 캠페인 하나에 실험이 하나라 겹치지 않는다. [제안] 2026.12.31 (issue 74) 그 뒤에는 거기서 고치고, 확인하면 `confirmed`로 바꾼다(2절). `ai_draft`인 동안 숫자는 그대로 두고 글만 고칠 수 있게 하는 트리거가 이미 있다.
 - 초안은 한 번만 만들고 바꾸지 않으므로 AI가 처음 쓴 글도 남는다. 두 글이 다르면 화면에 '마케터가 고침'을 표시한다.
 - 과거 사례는 `promotion_records`에 있다는 것만으로 찾지 않는다. 최종 결정까지 저장한 기록만 찾는다(D50).
 
