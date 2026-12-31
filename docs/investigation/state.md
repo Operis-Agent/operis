@@ -55,6 +55,8 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v9 · 2026.12.31 · 첫 버전의 조사에서 쓰지 않는 `low_stock`을 `issue_type`에서 뺌(issue 74). 칸은 바뀌지 않음
+
 계약 3 · v8 · 2026.12.31 · 3절에 부탁한 말과 사람(`question_text`, `asked_by`), 실험과 점검(`experiment_id`, `check_id`)을 저장하는 곳 추가. 이미 있는 칸이고, 바뀌거나 빠진 칸은 없음
 
 계약 3 · v7 · 2026.12.29 · 3절에 대안 상품을 저장하는 곳 추가. 이미 있는 테이블이고, 바뀌거나 빠진 칸은 없음
@@ -89,7 +91,8 @@
 | 반대 근거 | `counter_evidence` | `{result, refs, note}` | 예상과 다른 것. `result`는 `found`(찾음), `not_found`(찾아보았는데 없음), `not_checked`(찾지 않음) | `result`는 `not_checked` |
 | 확인된 문제 | `confirmed_issues` | `{issue_type, product_code, refs}[]` | 실제로 있었지만 두 그룹이 똑같이 겪은 일. 화면에는 '확인된 문제'로 보인다. | `[]` |
 
-- `issue_type`은 `stockout`(품절), `low_stock`(재고 적음), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`, `low_stock`, `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- `issue_type`은 `stockout`(품절), `price_error`(가격 오류), `price_change`(정상적인 가격 변경), `other_promo`(다른 행사) 가운데 하나다. `price_change`는 [제안] 2026.12.29이다. **`stockout`과 `price_error`만 [대안 상품](../tools/alternative-products.md)으로 넘긴다.**
+- **재고가 적은 것은 `confirmed_issues`에 넣지 않는다.** [제안] 2026.12.31 (issue 74) 몇 개부터 적은지 기획서에 기준이 없어, AI가 그때마다 다르게 정할 수 있기 때문이다. 조사에서는 남은 수량만 관측으로 보여 준다. 대안 상품은 마케터가 물으면 대화 에이전트가 찾는다.
 - **`price_error`와 `price_change`는 코드가 가른다.** [제안] 2026.12.29 **행사 상품의 할인율이 바뀐 기록에서** 가격 변경 도구의 `is_planned`가 `false`면 `price_error`다([도구](../tools/tools.md) 3-4절). 승인한 할인율로, 그 상품이 든 프로모션의 기간대로 시작하거나 끝나지 않았다는 뜻이다. 실험 기간과는 비교하지 않는다. 프로모션이 캠페인보다 짧으면 정상적으로 끝난 할인도 가격 오류가 되기 때문이다. `is_planned`가 `true`인 정해진 할인은 문제가 아니므로 `confirmed_issues`에 넣지 않는다. 할인 전 가격이 바뀐 것과 비행사 상품의 할인율이 바뀐 것은 `price_change`다. 비행사 상품에는 승인할 때 정한 할인율이 없을 수 있어 비교할 값이 없다. 행사 상품의 할인율을 일부러 바꾸면 그날부터 점검이 멈추므로(P-05), 조사에서 보이는 다른 할인율은 실수일 가능성이 크다. 할인 전 가격이나 비행사 상품의 할인율을 잘못 입력한 것은 도구로 알 수 없어 `price_change`로 남는다.
 
 **조회 한 번**
