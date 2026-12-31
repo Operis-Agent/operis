@@ -54,7 +54,7 @@ npm run lint && npm run build
 ## 함께 작업하는 방법
 
 1. [설계 문서 안내](docs/README.md)에서 맡은 폴더를 확인한다.
-2. 브랜치, 커밋, 공통 설계를 바꾸는 순서는 [CLAUDE.md](CLAUDE.md)를 따른다.
+2. 브랜치, 커밋, PR, 먼저 합의할 변경은 [AGENTS.md](AGENTS.md)를 따른다. 코딩 에이전트도 같은 파일을 읽는다.
 
 ## 배포
 
