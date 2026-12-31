@@ -153,5 +153,5 @@
 
 ## 아직 정하지 않은 것
 
-- [ ] 초안을 `promotion_records`로 옮기는 때(0절의 [제안]). (Operis DB를 받는 네 명과)
+- [x] 초안을 `promotion_records`로 옮기는 때 → 마케터가 처음 고쳐 저장하거나, 고치지 않고 확인할 때([Operis DB](../infra-api/operis-database.md) 2절)
 - [ ] 받는 조사의 글이 너무 길지. 행사 내내 조사한 10일치를 넣어 돌려 본 뒤 줄일지 정한다. (혼자)

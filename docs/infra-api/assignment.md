@@ -88,4 +88,4 @@
 - [ ] 쇼핑몰 코드를 받아 배정 함수가 우리 API를 부르게 바꾸기
 - [x] `assignments`가 실험과 회원이 같은 행을 이미 하나만 받는지 → 3절. 시연 DB로 확인함
 - [ ] 쇼핑몰이 기다리는 시간 1초. 만든 뒤 재어 보고 고친다.
-- [ ] 묻는 주소는 [API](api.md) 3절에서, 비밀 키의 이름은 [배포](deployment.md) 6절에서 정한다.
+- [x] 묻는 주소 → `POST /api/assignments`([API](api.md) 3절). 비밀 키의 이름 → `SHOP_API_KEY`([배포](deployment.md) 6절)
