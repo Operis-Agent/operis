@@ -19,5 +19,6 @@ __pycache__/
 # posong 데이터
 *.sql
 *.sql.gz
+!server/src/**/*.sql
 *.dump
 *.zip
