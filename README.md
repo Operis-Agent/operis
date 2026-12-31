@@ -39,16 +39,24 @@ worker는 queue 라이브러리를 정한 뒤 연결한다. 지금 실행하면 
 
 ## 검사
 
-코드를 올리기 전에 직접 실행한다.
+PR을 올리면 GitHub Actions의 `check`가 아래 검사와 비밀 값 검사를 자동으로 실행한다. 바꾼 폴더의 검사만 돌고, 문서만 바꾼 PR은 코드 검사를 건너뛴다. 올리기 전에 직접 실행해 확인한다. 명령은 Windows와 Mac에서 같다.
 
 ```bash
 cd server
-uv run ruff check . && uv run ruff format --check .
-uv run lint-imports    # 폴더끼리 부르는 규칙
+uv sync
+uv run ruff format --check .    # 고치기: uv run ruff format .
+uv run ruff check .
+uv run lint-imports             # 폴더끼리 부르는 규칙
+uv run pyright                  # 타입
 uv run pytest
+```
 
+```bash
 cd web
-npm run lint && npm run build
+npm install
+npm run format:check            # 고치기: npm run format
+npm run lint
+npm run build                   # 타입도 함께 검사
 ```
 
 ## 함께 작업하는 방법
