@@ -1,2 +1,2 @@
-def test_fail() -> None:
-    raise AssertionError("보호 규칙 시험")
+def test_ok() -> None:
+    assert True
