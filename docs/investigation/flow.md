@@ -86,7 +86,7 @@
 | 칸 | 내용 |
 |---|---|
 | 하는 쪽 | 코드 |
-| 읽는 값 | queue의 작업, `daily_checks`, `daily_check_metrics`, `experiment_versions.starts_at`, 앞 조사의 `carryover`(1절) |
+| 읽는 값 | queue의 작업, `daily_checks`, `daily_check_metrics`, `experiment_versions`의 `starts_at`과 `ends_at`, 앞 조사의 `carryover`(1절) |
 | 하는 일 | 조사 한 줄을 만들고 시작 자료를 읽는다. 줄을 만들 때 `kind`, `experiment_id`, `check_id`, `job_id`, `conversation_id`를 함께 넣고, 마케터가 부탁했으면 `question_text`와 `asked_by`도 넣는다([State](state.md) 3절). [질의응답](../chat/chat-agent.md) 6, 7절이 진행 중인 조사와 결과를 보여 줄 대화를 이 칸으로 찾기 때문이다. '상품별 결제액'을 비행사 상품으로 한 번, 비교 상품으로 한 번 조회한다. 둘 다 시작일부터 조사하는 날까지다. 상품을 하나씩만 보면 비교 상품을 합친 감소가 가장 크다는 것을 놓칠 수 있다(7절). |
 | 쓰는 값 | `experiment_id`, `investigation_id`, `run_id`, `as_of`, `starts_at`, `check`, `request_text`, `open_questions`, `queries`(처음 두 줄) |
 | 다음 단계 | 2. 원인 후보 세우기 |
@@ -315,7 +315,7 @@
 | 순서 | 대응 방향 | 저장할 `suggested_action` | 이럴 때 고른다 |
 |---|---|---|---|
 | 1 | 재고나 빠진 기록을 담당자에게 확인 요청하기 | `request_check` | `confirmed_issues`에 `stockout`이나 `price_error`가 있거나, 조사하는 날이 `gaps`에 든다. 상품 문제면 2절에서 찾은 [대안 상품](../tools/alternative-products.md)을 함께 보여준다. |
-| 2 | 종료 후나 다음 행사에서 볼 내용을 적어 두기 | `note_for_later` | `confirmed_issues`에 `price_change`나 `other_promo`가 있거나, 행사 마지막 날의 조사라 더 지켜볼 날이 없다. |
+| 2 | 종료 후나 다음 행사에서 볼 내용을 적어 두기 | `note_for_later` | `confirmed_issues`에 `price_change`나 `other_promo`가 있거나, 행사 마지막 날의 조사라 더 지켜볼 날이 없다. `ends_at`은 끝일 다음 날 0시로 저장돼 있으므로([State](state.md) 2절), `target_date`의 다음 날 0시가 `ends_at`과 같으면 마지막 날이다. [제안] 2026.12.31 (issue 74) |
 | 3 | 종료일까지 유지하며 지켜보기 | `keep_watching` | 위에 해당하지 않는다. |
 | - | 서비스 밖에서 회사 절차로 처리하기 | `external_change` | 자동으로 고르지 않는다. 배너를 꼭 바꿔야 하는지는 사람이 정한다(기획서 5-4). |
 
