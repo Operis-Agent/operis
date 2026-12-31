@@ -100,6 +100,8 @@ class ToolResult(_Contract):
     def _check(self) -> Self:
         if self.status != "ok" and self.rows:
             raise ValueError("ok가 아니면 rows를 비운다")
+        if self.as_of is None and self.status != "query_failed":
+            raise ValueError("as_of는 기준 시각이 없어 조회하지 못했을 때만 비운다")
         if self.status == "missing" and not self.gaps:
             raise ValueError("missing이면 빠진 구간을 적는다")
         if len({row.row_key for row in self.rows}) != len(self.rows):

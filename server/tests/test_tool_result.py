@@ -3,9 +3,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
-from operis.contracts.tool_result import ProductConditions, ToolResult
+from operis.contracts.tool_result import Diff, Gap, ProductConditions, ResultRow, ToolResult
 from operis.contracts.tool_result_fakes import (
     PRODUCT_SALES_COMPARISON,
     PRODUCT_SALES_NON_PROMO,
@@ -13,21 +13,38 @@ from operis.contracts.tool_result_fakes import (
 )
 
 
-def check_compared_products(result: ToolResult) -> None:
-    """상품별 결제액과 상세 조회의 정상 결과가 지킬 것. 진짜 도구의 결과도 이것으로 본다."""
+def check_tool_result(result: ToolResult) -> None:
+    """모든 도구의 결과가 지킬 것 가운데 형식만으로 막지 못하는 것."""
     text = result.model_dump_json()
     assert ToolResult.model_validate_json(text) == result
-    assert "customer_id" not in text and "customer_code" not in text
+    assert not any(word in text for word in ("customer_id", "customer_code", "CUS-"))
+
+    codes = {row.row_key for row in result.rows if row.row_key.startswith("PRD-")}
+    assert codes <= set(result.product_names or {})
+
+    for row in result.rows:
+        if row.diff is not None and row.diff.ci_low is not None and row.diff.ci_high is not None:
+            assert row.diff.ci_low <= row.diff.value <= row.diff.ci_high
+            assert (row.verdict == "decreased") == (row.diff.ci_high < 0)
+            assert (row.verdict == "increased") == (row.diff.ci_low > 0)
+
+
+def check_compared_products(result: ToolResult) -> None:
+    """상품별 결제액과 상세 조회의 정상 결과가 더 지킬 것. 진짜 도구의 결과도 이것으로 본다."""
+    check_tool_result(result)
+    assert result.shared_by_both is False
 
     conditions = ProductConditions.model_validate(result.conditions)
     assert conditions.model_dump(mode="json") == result.conditions
-    assert conditions.product_count is not None
-    assert result.shared_by_both is False
+    assert set(conditions.product_codes or []) <= set(result.product_names or {})
 
     products = [row for row in result.rows if row.row_key.startswith("PRD-")]
-    assert len(products) <= 10
-    shown = {row.row_key for row in products} | set(conditions.product_codes or [])
-    assert set(result.product_names or {}) == shown
+    assert conditions.product_count is not None and len(products) <= 10
+    omitted = conditions.product_count - len(products)
+    if products and omitted:
+        assert f"{omitted}개" in (result.next_action or "")
+    diffs = [row.diff.value for row in products if row.diff is not None]
+    assert diffs == sorted(diffs)
 
     for row in result.rows:
         if row.status == "low_count":
@@ -38,13 +55,6 @@ def check_compared_products(result: ToolResult) -> None:
         assert isinstance(a, int | float) and isinstance(b, int | float)
         # 세 값을 따로 반올림하므로 마지막 자리는 다를 수 있다.
         assert row.diff.value == pytest.approx(a - b, abs=0.011 if row.unit == "원" else 0.000011)
-        if row.diff.ci_low is not None and row.diff.ci_high is not None:
-            assert row.diff.ci_low <= row.diff.value <= row.diff.ci_high
-            assert (row.verdict == "decreased") == (row.diff.ci_high < 0)
-            assert (row.verdict == "increased") == (row.diff.ci_low > 0)
-
-    diffs = [row.diff.value for row in products if row.diff is not None]
-    assert diffs == sorted(diffs)
 
 
 @pytest.mark.parametrize(
@@ -58,18 +68,11 @@ def test_fakes_follow_contract(result: ToolResult) -> None:
 
 def test_fakes_match_documented_values() -> None:
     # tools.md 3-1의 -1,371원(-1,701~-1,041)과 3-2의 A 0.021 / B 0.213.
-    sales, views = PRODUCT_SALES_COMPARISON.rows[0], PRODUCT_VIEWS_HOME_BANNER.rows[0]
+    sales = PRODUCT_SALES_COMPARISON.model_dump()["rows"][0]["diff"]
+    views = PRODUCT_VIEWS_HOME_BANNER.model_dump()["rows"][0]["values"]
 
-    assert sales.diff is not None and sales.diff.ci_low is not None
-    assert sales.diff.ci_high is not None and views.values is not None
-    assert [round(x) for x in (sales.diff.value, sales.diff.ci_low, sales.diff.ci_high)] == [
-        -1371,
-        -1701,
-        -1041,
-    ]
-    assert views.values == pytest.approx(
-        {"per_customer_a": 0.021, "per_customer_b": 0.213}, abs=0.0005
-    )
+    assert sales == pytest.approx({"value": -1371, "ci_low": -1701, "ci_high": -1041}, abs=0.5)
+    assert views == pytest.approx({"per_customer_a": 0.021, "per_customer_b": 0.213}, abs=0.0005)
 
 
 ROW: dict[str, Any] = {
@@ -113,17 +116,9 @@ def test_times_are_written_in_korean_time() -> None:
     assert result.model_dump(mode="json")["as_of"] == "2027-01-28T09:00:00+09:00"
 
 
-@pytest.mark.parametrize("key", RESULT)
-def test_no_key_can_be_left_out(key: str) -> None:
-    with pytest.raises(ValidationError, match="Field required"):
-        ToolResult.model_validate({k: v for k, v in RESULT.items() if k != key})
-
-
-@pytest.mark.parametrize("key", ROW)
-def test_no_row_key_can_be_left_out(key: str) -> None:
-    row = {k: v for k, v in ROW.items() if k != key}
-    with pytest.raises(ValidationError, match="Field required"):
-        ToolResult.model_validate(RESULT | {"rows": [row]})
+@pytest.mark.parametrize("model", [ToolResult, ResultRow, Diff, Gap])
+def test_no_key_can_be_left_out(model: type[BaseModel]) -> None:
+    assert all(field.is_required() for field in model.model_fields.values())
 
 
 @pytest.mark.parametrize(
@@ -161,6 +156,7 @@ def test_allowed(change: dict[str, Any]) -> None:
         ({"rows": [ROW | {"diff": ROW["diff"] | {"ci_low": None}}]}, "함께 비운다"),
         ({"query_no": 0}, "greater than or equal to 1"),
         ({"as_of": "2027-01-28T09:00:00"}, "timezone"),
+        ({"as_of": None}, "as_of는"),
     ],
 )
 def test_broken_results_are_refused(change: dict[str, Any], message: str) -> None:
