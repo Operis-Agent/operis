@@ -312,7 +312,7 @@
 |---|---|---|---|---|---|
 | 조회 번호 | `query_no` | 계약 1의 `query_no`와 같다. | 예 | 비지 않는다. | 5 |
 | 접수 상태 | `receipt_status` | `accepted` \| `already_running` \| `declined` \| `enqueue_failed` | 예 | 비지 않는다. | `accepted` |
-| 작업 번호 | `job_id` | queue가 만든 번호(`bigint`). [확인 필요] queue 라이브러리를 정한 뒤 한 번 더 확인한다. | 아니요 | queue에 넣지 않았으면 null | 31 |
+| 작업 번호 | `job_id` | queue가 만든 번호(`bigint`). Procrastinate의 작업 번호와 같은 형식이다. | 아니요 | queue에 넣지 않았으면 null | 31 |
 | 대상 | `target` | `{experiment_id, target_date}` | 예 | `target_date`는 `no_check`일 때만 null | 겨울 니트 실험, `2027-01-27` |
 | 이유 | `reason` | 아래 표의 값 | 아니요 | `accepted`면 null | `no_check` |
 
@@ -443,5 +443,5 @@
 ## 아직 정하지 않은 것
 
 - [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
-- [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
+- [x] 7절 `job_id`의 형식 → `bigint`. Procrastinate 3.12.0의 작업 번호와 같다.
 - [x] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null → 7절에 적은 대로 쓴다.
