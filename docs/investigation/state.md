@@ -55,6 +55,8 @@
 
 ## 2. 목록에 들어가는 한 칸의 모양
 
+계약 3 · v8 · 2026.12.31 · 3절에 부탁한 말과 사람(`question_text`, `asked_by`), 실험과 점검(`experiment_id`, `check_id`)을 저장하는 곳 추가. 이미 있는 칸이고, 바뀌거나 빠진 칸은 없음
+
 계약 3 · v7 · 2026.12.29 · 3절에 대안 상품을 저장하는 곳 추가. 이미 있는 테이블이고, 바뀌거나 빠진 칸은 없음
 
 계약 3 · v6 · 2026.12.29 · `price_error`의 기준을 프로모션의 기간에 맞추고, 정해진 할인은 `confirmed_issues`에 넣지 않게 함. 칸은 바뀌지 않음
@@ -174,6 +176,8 @@
 | 기록 종류 | `kind`: `investigation`(조사), `chat_answer`(질문에 답한 기록) | 없을 수 없음 | **새 칸** |
 | 작업 번호 | `job_id`. queue가 만든 번호를 AI worker가 적는다. | queue를 거치지 않았으면 `null` | **새 칸** |
 | 부탁한 대화 | `conversation_id`. [조사 맡기기](../chat/chat-agent.md) 7절에서 받은 값 | 점검이 시작한 조사는 `null` | **새 칸** |
+| 부탁한 말과 사람 | `question_text`, `asked_by`. 계약 6의 `request_text`와 `requested_by`다. DB는 `question_text`가 있으면 `asked_by`도 있어야 받는다. [제안] 2026.12.31 | 점검이 시작한 조사는 둘 다 `null` | 없음 |
+| 실험과 점검 | `experiment_id`, `check_id`. 계약 6의 `experiment_id`와, `target_date`로 찾은 점검의 번호다. [제안] 2026.12.31 | 조사는 없을 수 없음 | 없음 |
 | 앞선 조사와의 연결 | `prev_investigation_id` | 첫 조사는 `null` | 없음 |
 | 관측, 추정, 미확인 | `observed`, `inferred`, `unverified` (string) | `null` | 없음 |
 | 문장마다 붙은 근거 | `sentences`: 계약 4의 `{text, kind, refs, unverified_reason}[]`. [답변 검사](../tools/answer-check.md)를 통과한 문장만 넣는다. 조사와 질문의 답에 모두 쓴다. [제안] | 끝나지 않았거나 실패했으면 `null` | **새 칸** |
