@@ -240,9 +240,9 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 |---|---|---|---|
 | `doc_as_of`, `confirmation_code` | `date`, `text` | 아니요 | 둘이 기본 키. 문서의 기준일과 확인 번호([예시] `SUB-2026-004`) |
 | `base_product_id`, `target_product_id` | `bigint` | 아니요 | 기준 상품과 대상 상품. 서로 다르다. |
-| `direction` | `text` | 아니요 | `both`(양방향), `one_way`(단방향) |
+| `direction` | `text` | 예 | `both`(양방향), `one_way`(단방향). `status`가 `not_substitute`이면 `null`이고, `confirmed`이면 비울 수 없다. 원문에 방향이 "—"로 적혀 있다. |
 | `status` | `text` | 아니요 | `confirmed`(확인됨), `not_substitute`(대체 관계 없음 확인) |
-| `valid_from`, `valid_to` | `date` | 예 | 적용 범위. [확인 필요] 최신판의 실제 모양 |
+| `valid_from`, `valid_to` | `date` | 예 | 적용 범위. 원문은 `2026 FW 시즌 (2026.09 ~ 2027.02)`처럼 달까지만 적혀 있어, 시작 달의 첫날(`2026-09-01`)과 끝 달의 마지막 날(`2027-02-28`)을 넣는다. 최신판(기준일 2026.12.24)의 22줄이 모두 이 모양이다. 달이 없이 시즌만 적힌 줄은 비워 둔다. |
 | `confirmed_on` | `date` | 아니요 | 확인한 날 |
 
 **`document_chunks`** [제안] 검색 기술은 대화와 A/B 설계 담당이 바꿀 수 있고, 바꾸면 이 표도 고친다.
@@ -255,7 +255,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `security_level` | `text` | 아니요 | `일반`, `대외비` |
 | `search_text` | `text` | 아니요 | 찾을 때 쓰는 조각의 글 |
 | `content` | `text` | 아니요 | 답할 때 읽는 조의 글 |
-| `embedding` | `vector` | 아니요 | pgvector 확장이 필요하다. 길이는 [확인 필요] 고른 임베딩 모델을 따른다. |
+| `embedding` | `vector(1024)` | 아니요 | pgvector 확장이 필요하다. 길이는 arctic-ko의 1,024다([T09](../common/tech-stack.md)). 임베딩 모델을 바꾸면 함께 고친다. |
 
 **`users`** [제안]
 
@@ -292,4 +292,4 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 ## 아직 정하지 않은 것
 
 - [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
-- [ ] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양
+- [x] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양 → 3-2절
