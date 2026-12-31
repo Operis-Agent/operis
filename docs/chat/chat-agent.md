@@ -308,7 +308,7 @@
 | 조회 번호 | `query_no` | 계약 1의 `query_no`와 같다. | 예 | 비지 않는다. | 5 |
 | 접수 상태 | `receipt_status` | `accepted` \| `already_running` \| `declined` \| `enqueue_failed` | 예 | 비지 않는다. | `accepted` |
 | 작업 번호 | `job_id` | queue가 만든 번호(`bigint`). [확인 필요] queue 라이브러리를 정한 뒤 한 번 더 확인한다. | 아니요 | queue에 넣지 않았으면 null | 31 |
-| 대상 | `target` | `{experiment_id, target_date}` | 예 | `target_date`는 `no_check`일 때만 null [제안] | 겨울 니트 실험, `2027-01-27` |
+| 대상 | `target` | `{experiment_id, target_date}` | 예 | `target_date`는 `no_check`일 때만 null | 겨울 니트 실험, `2027-01-27` |
 | 이유 | `reason` | 아래 표의 값 | 아니요 | `accepted`면 null | `no_check` |
 
 - `job_id`는 queue가 만들고 AI worker가 `investigations.job_id`에 저장한다. 끝났을 때 결과와 잇는다.
@@ -316,10 +316,10 @@
 | `receipt_status` | 언제 | `reason` | 대화 에이전트의 답 |
 |---|---|---|---|
 | `accepted` 접수됨 | queue에 넣었다. | null | "1월 27일 점검분을 다시 조사하기 시작했습니다. 끝나면 이 대화에 결과를 보여드리겠습니다. 앞선 조사는 그대로 남습니다." |
-| `already_running` 이미 조사 중 | 그 실험의 조사가 기다리는 중이거나 진행 중이다. 6절의 방법으로 코드가 확인하고 새로 넣지 않는다. | null [제안] | 이 대화에서 부탁한 조사면 "지금 조사 중입니다. 끝나면 이 대화에 결과를 보여드리겠습니다." 아침 조사나 다른 대화에서 부탁한 조사면 "지금 조사 중입니다. 끝나면 조사 화면에서 볼 수 있습니다. 더 볼 것이 있으면 그 뒤에 다시 부탁해 주세요." |
+| `already_running` 이미 조사 중 | 그 실험의 조사가 기다리는 중이거나 진행 중이다. 6절의 방법으로 코드가 확인하고 새로 넣지 않는다. | null | 이 대화에서 부탁한 조사면 "지금 조사 중입니다. 끝나면 이 대화에 결과를 보여드리겠습니다." 아침 조사나 다른 대화에서 부탁한 조사면 "지금 조사 중입니다. 끝나면 조사 화면에서 볼 수 있습니다. 더 볼 것이 있으면 그 뒤에 다시 부탁해 주세요." |
 | `declined` 맡기지 않음 | 점검한 날이 없다. queue에 넣지 않는다. | `no_check` | "아직 점검한 날이 없어 조사할 수 없습니다." |
-| `declined` 맡기지 않음 | 그날이 '집계 문제'다(기획서 4-4). 코드가 확인한다. | `data_issue` [제안] | "1월 26일은 '집계 문제'로 표시된 날이라 조사하지 않습니다." |
-| `enqueue_failed` 넣지 못함 | queue에 넣다가 실패했다. | `queue_error` [제안] | "조사를 맡기지 못했습니다. 잠시 뒤 다시 부탁해 주세요." |
+| `declined` 맡기지 않음 | 그날이 '집계 문제'다(기획서 4-4). 코드가 확인한다. | `data_issue` | "1월 26일은 '집계 문제'로 표시된 날이라 조사하지 않습니다." |
+| `enqueue_failed` 넣지 못함 | queue에 넣다가 실패했다. | `queue_error` | "조사를 맡기지 못했습니다. 잠시 뒤 다시 부탁해 주세요." |
 
 **위 표의 답은 AI가 쓰지 않고 코드가 정해진 말로 바로 보여준다.** [제안] 2026.12.29 문장은 [예시]이고 날짜는 `target.target_date`로 바꿔 넣는다.
 
@@ -439,4 +439,4 @@
 
 - [ ] 질문 하나에 조회할 횟수 12번이 알맞은지. 실제로 돌려 본 뒤 고친다. (혼자)
 - [ ] 7절 `job_id`의 형식. queue 라이브러리를 정한 뒤 한 번 더 확인한다. (팀)
-- [ ] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null은 아직 [제안]. 조사 흐름 담당과 맞춘다.
+- [x] 7절 `reason`의 `data_issue`, `queue_error`, `already_running`일 때의 null, `no_check`일 때 `target.target_date`의 null → 7절에 적은 대로 쓴다.
