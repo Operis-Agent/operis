@@ -95,7 +95,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `collection_day_coverage` | `arm_code` | `text` | 아니요 | `A`, `B`. 기본 키에 넣는다. |
 
 - **`investigations`의 조건 [제안]:** `chat_answer`는 `question_text`와 `conversation_id`가 있어야 한다. `investigation`은 `check_id`가 있어야 한다. 점검한 날이 없으면 조사를 맡기지 않기 때문이다(계약 6).
-- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs.result`도 `failed`로 채운다. 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
+- **끊긴 조사를 다시 실행하면 새 줄을 넣는다.** [제안] 2026.12.29 AI worker가 먼저 `job_id`가 같고 끝나지 않은 조사를 `stop_reason: failed`로 닫고, 그 실행의 `runs`에도 `investigation_id`, `ended_at`, `result: failed`를 함께 채운다. `ended_at`은 닫은 실제 시각이다. `result`만 채우면 DB가 거절해 조사도 닫히지 않는다(3-2절). [제안] 2026.12.31 (issue 74) 닫기와 새 줄 넣기는 한 트랜잭션에서 한다. 그래서 `job_id`가 같은 조사가 여러 줄일 수 있고, 중복을 막지 않는다. 가장 나중에 만든 줄이 그 작업의 결과다. 다시 실행되지 않은 줄을 닫는 방법은 [조사 순서](../investigation/flow.md) 6절에 있다.
 - 받은 시연 덤프 다섯 개에는 조사 기록이 한 줄도 없다(2026.12.29 확인). 그래서 비울 수 없는 칸을 더해도 옮길 값이 없다.
 - **`decision_criteria`에는 다른 칸에 없는 기준만 넣는다.** [제안] 2026.12.29 95% 신뢰구간(`confidence_bps`), 알림까지 이어지는 3일(`alert_streak_days`), 배정 비율의 0.1%(`srm_rule`), 필요한 고객 수의 80%(`power_bps`)는 `experiment_versions`에 이미 칸이 있다. 두 곳에 두면 값이 서로 달라질 수 있다. 기준을 보여줄 때는 이 칸들과 함께 읽는다.
 - **이미 승인된 실험의 `decision_criteria`는 칸을 더할 때 기본값으로 채운다.** [제안] 2026.12.29 승인한 판은 DB가 고치지 못하게 막아 나중에 넣을 수 없다. 채운 뒤 기본값을 지우고, 승인했으면 비울 수 없다는 조건을 건다. 시연 DB '자기잠식 의심'의 사본에서 이 순서로 되는 것을 확인했다.
