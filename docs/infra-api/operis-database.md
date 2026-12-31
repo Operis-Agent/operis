@@ -219,14 +219,14 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 |---|---|---|---|
 | `experiment_id` | `bigint` | 아니요 | 기본 키 |
 | `metrics` | `jsonb` | 아니요 | 작성할 때 고정한 숫자(P-63) |
-| `funnel` | `jsonb` | 예 | |
+| `funnel` | `jsonb` | 예 | 그룹마다 유입 경로별 고객 수와 상품마다 상세 조회 고객 수. 작성할 때 `customer_events`에서 세어 넣는다. 그 기록은 3개월 뒤 지워지기 때문이다([기록 초안](../evaluation/record-draft.md) 1절). [제안] 2026.12.31 |
 | `summary` | `text` | 예 | 줄어든 상품과 이유. AI가 쓴다. |
 | `ai_recommendation` | `text` | 아니요 | `expand`, `keep`, `hold`. 규칙 코드가 정한다. |
 | `ai_reason`, `followup_checks` | `text` | 예 | |
 | `empty_reasons` | `jsonb` | 아니요 | `{항목: 이유}`. 채우지 못한 항목이 없으면 `{}` (R-F07-1) |
 | `as_of_at`, `created_at` | `timestamptz` | 아니요 | |
 
-- 마케터가 처음 [저장]을 누르면 API가 초안을 `promotion_records`에 `ai_draft`로 옮기고 고친 글을 넣는다. 그 뒤에는 거기서 고치고, 확인하면 `confirmed`로 바꾼다(2절). `ai_draft`인 동안 숫자는 그대로 두고 글만 고칠 수 있게 하는 트리거가 이미 있다.
+- 마케터가 처음 [저장]을 누르면 API가 초안을 `promotion_records`에 `ai_draft`로 옮기고 고친 글을 넣는다. **이때 API가 기록 번호 `record_code`를 만든다.** 캠페인 코드의 `CMP`를 `REC`로 바꾼 값이다. [예시] `CMP-2027-WK` → `REC-2027-WK`. 이 칸은 비울 수 없고 기본값도 없어, 만들지 않으면 DB가 저장을 거절한다(2026.12.31 시연 덤프로 확인). 캠페인 하나에 실험이 하나라 겹치지 않는다. [제안] 2026.12.31 (issue 74) 그 뒤에는 거기서 고치고, 확인하면 `confirmed`로 바꾼다(2절). `ai_draft`인 동안 숫자는 그대로 두고 글만 고칠 수 있게 하는 트리거가 이미 있다.
 - 초안은 한 번만 만들고 바꾸지 않으므로 AI가 처음 쓴 글도 남는다. 두 글이 다르면 화면에 '마케터가 고침'을 표시한다.
 - 과거 사례는 `promotion_records`에 있다는 것만으로 찾지 않는다. 최종 결정까지 저장한 기록만 찾는다(D50).
 
