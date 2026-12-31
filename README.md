@@ -59,6 +59,8 @@ npm run lint
 npm run build                   # 타입도 함께 검사
 ```
 
+Windows에서 전부터 쓰던 폴더는 처음 한 번 `web`에서 `npm run format`과 `git add .`를 실행한다. 예전 줄바꿈(CRLF)이 남아 `format:check`가 실패하기 때문이다. 내용은 바뀌지 않는다.
+
 ## 함께 작업하는 방법
 
 1. [설계 문서 안내](docs/README.md)에서 맡은 폴더를 확인한다.
