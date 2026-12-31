@@ -24,6 +24,7 @@ CLAUDE.local.md
 *.sql
 !docs/evaluation/practice/*.sql
 *.sql.gz
+!server/src/**/*.sql
 *.dump
 *.zip
 

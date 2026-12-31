@@ -1,0 +1,37 @@
+# PR을 올리면 바꾼 파일에 맞춰 리뷰어를 자동으로 지정한다. 승인은 이 목록과 상관없이 팀원 한 명이면 된다.
+# 앞사람이 담당이고 뒷사람은 같은 팀이다. 담당이 PR을 올려도 볼 사람이 있게 두 명씩 적는다.
+# 여러 줄이 맞으면 가장 아래 줄만 적용된다.
+
+# 하네스, 공통 설정, 화면(담당을 정하기 전까지)
+*                                             @noohsss @Serin-srk
+
+# 서버
+/server/src/operis/api/                       @noohsss @Serin-srk
+/server/src/operis/rules/                     @noohsss @Serin-srk
+/server/src/operis/agent/investigation/       @noohsss @Serin-srk
+/server/src/operis/agent/llm/                 @noohsss @Serin-srk
+/server/src/operis/agent/answer_check/        @Serin-srk @noohsss
+/server/src/operis/data_access/tools/         @Serin-srk @noohsss
+/server/src/operis/data_access/posong/        @Serin-srk @noohsss
+/server/src/operis/agent/chat/                @s100422 @Xnarin
+/server/src/operis/agent/experiment_plan/     @s100422 @Xnarin
+/server/src/operis/data_access/documents/     @s100422 @Xnarin
+/server/src/operis/ingestion/                 @s100422 @Xnarin
+/server/src/operis/agent/record_draft/        @Xnarin @s100422
+/server/src/operis/data_access/operis_db/     @Xnarin @s100422
+/server/src/operis/worker/                    @Xnarin @s100422
+
+# 테스트는 함께 바꾼 코드의 리뷰어가 본다.
+/server/tests/
+
+# 네 명이 함께 쓰는 약속
+/server/src/operis/contracts/                 @noohsss @Serin-srk @s100422 @Xnarin
+/docs/                                        @noohsss @Serin-srk @s100422 @Xnarin
+
+# 설계 문서
+/docs/investigation/                          @noohsss @Serin-srk
+/docs/tools/                                  @Serin-srk @noohsss
+/docs/chat/                                   @s100422 @Xnarin
+/docs/evaluation/                             @Xnarin @s100422
+# 대화 담당이 보지 않기로 한 정답이다.
+/docs/evaluation/chat-answers.md              @noohsss @Serin-srk
