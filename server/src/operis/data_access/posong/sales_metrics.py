@@ -12,9 +12,10 @@ Metric = Literal["promo", "nonpromo", "total"]
 Scope = Literal["day", "cumulative"]
 
 # 시작일부터 물은 날까지 하루에 한 줄. 마감은 asof_sales_day_coverage와 같은 다음 날 오전 6시다.
+# 그때까지 마감하지 못한 날(is_closed)은 주문이나 환불이 덜 들어온 것이라 빠진 날로 본다.
 _COVERAGE = """
 select d::date,
-       coalesce(s.orders_complete and c.status = 'complete', false),
+       coalesce(s.is_closed and c.status = 'complete', false),
        experiment.clock() >= (d::date + 1 + time '06:00') at time zone 'Asia/Seoul'
 from experiment.approved_versions v
 cross join generate_series(

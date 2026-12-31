@@ -48,7 +48,7 @@ worker는 queue 라이브러리를 정한 뒤 연결한다. 지금 실행하면 
 docker run -d --name operis-pg -e POSTGRES_USER=operis -e POSTGRES_PASSWORD=operis -p 127.0.0.1:5433:5432 -v operis-pgdata:/var/lib/postgresql/data pgvector/pgvector:pg16
 
 # 2. 덤프와 읽기 전용 계정을 만드는 파일을 복사하기
-docker cp "덤프폴더" operis-pg:/dumps
+docker cp "덤프폴더/." operis-pg:/dumps
 docker cp server/src/operis/data_access/posong/reader_role.sql operis-pg:/dumps/
 
 # 3. 파일마다 같은 이름의 DB를 만들어 넣기. 다 넣은 DB의 이름이 한 줄씩 나온다.

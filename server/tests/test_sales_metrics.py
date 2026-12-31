@@ -125,6 +125,7 @@ def test_promo_and_nonpromo_add_up_to_total(conn: psycopg.Connection, scope: Sco
     [
         "update oms.sales_day_coverage set orders_complete = false,"
         " applications_complete = false, is_closed = false where sales_date = '2027-01-26'",
+        "update oms.sales_day_coverage set is_closed = false where sales_date = '2027-01-26'",
         "update experiment.collection_day_coverage set status = 'partial'"
         " where stream = 'assignment' and coverage_date = '2027-01-26'",
         "delete from experiment.collection_day_coverage"
@@ -132,7 +133,13 @@ def test_promo_and_nonpromo_add_up_to_total(conn: psycopg.Connection, scope: Sco
         "update experiment.collection_day_coverage set checked_at = '2027-02-10'"
         " where stream = 'assignment' and coverage_date = '2027-01-26'",
     ],
-    ids=["주문이 빠짐", "배정이 일부 빠짐", "배정 수집 기록이 없음", "기준 시각 뒤에 확인함"],
+    ids=[
+        "주문이 빠짐",
+        "주문은 있지만 마감하지 못함",
+        "배정이 일부 빠짐",
+        "배정 수집 기록이 없음",
+        "기준 시각 뒤에 확인함",
+    ],
 )
 def test_missing_day_leaves_both_groups(conn: psycopg.Connection, missing: str) -> None:
     before = metrics_at(conn, AFTER_END, date(2027, 1, 27))
