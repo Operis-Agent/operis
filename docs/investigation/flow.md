@@ -151,8 +151,8 @@
 
 **대안 상품을 부르는 때** [제안] 2026.12.29 원인 후보를 모두 정리한 뒤, 결과를 쓰기 전에 코드가 `alternative_products`를 부른다([대안 상품](../tools/alternative-products.md) 1절). 품절을 찾고도 대안을 찾아보지 않은 채 끝나지 않게 하려는 것이다.
 
-- **부르는 조건:** `confirmed_issues`에 `stockout`, `low_stock`, `price_error`가 있을 때만 부른다. 없으면 부르지 않는다.
-- **넣는 값:** `product_code`는 그 문제의 상품이고 `problem_type`은 `issue_type`과 같은 값이다. 상품마다 한 번만 부른다. 한 상품에 문제가 여럿이면 `stockout`, `low_stock`, `price_error` 순서에서 앞의 것을 넣는다.
+- **부르는 조건:** `confirmed_issues`에 `stockout`이나 `price_error`가 있을 때만 부른다. 없으면 부르지 않는다. 재고가 적다는 것만으로는 부르지 않는다([State](state.md) 2절).
+- **넣는 값:** `product_code`는 그 문제의 상품이고 `problem_type`은 `issue_type`과 같은 값이다. 상품마다 한 번만 부른다. 한 상품에 둘 다 있으면 `stockout`을 넣는다.
 - **조사에서는 AI가 이 도구를 고르지 않는다.** 3번과 답변 검사의 다시 조회에서 고를 수 있는 도구 목록에서 뺀다. 원인을 가르는 자료가 아니기 때문이다.
 - **조회 횟수 12번에 넣지 않는다**(4절). 12번을 다 쓴 조사에서도 대안을 찾을 수 있어야 한다.
 - **남기는 곳:** 조회는 다른 조회처럼 `queries`와 `investigation_queries`에 남기고, 고른 이유(`selection_reason`)는 "품절이 확인돼 대안 상품을 찾음"처럼 코드가 적는다. 찾은 상품은 [State](state.md) 3절대로 `alternative_candidates`에 저장한다.
@@ -256,7 +256,7 @@
 
 | 순서 | 대응 방향 | 저장할 `suggested_action` | 이럴 때 고른다 |
 |---|---|---|---|
-| 1 | 재고나 빠진 기록을 담당자에게 확인 요청하기 | `request_check` | `confirmed_issues`에 `stockout`, `low_stock`, `price_error`가 있거나, 조사하는 날이 `gaps`에 든다. 상품 문제면 2절에서 찾은 [대안 상품](../tools/alternative-products.md)을 함께 보여준다. |
+| 1 | 재고나 빠진 기록을 담당자에게 확인 요청하기 | `request_check` | `confirmed_issues`에 `stockout`이나 `price_error`가 있거나, 조사하는 날이 `gaps`에 든다. 상품 문제면 2절에서 찾은 [대안 상품](../tools/alternative-products.md)을 함께 보여준다. |
 | 2 | 종료 후나 다음 행사에서 볼 내용을 적어 두기 | `note_for_later` | `confirmed_issues`에 `price_change`나 `other_promo`가 있거나, 행사 마지막 날의 조사라 더 지켜볼 날이 없다. |
 | 3 | 종료일까지 유지하며 지켜보기 | `keep_watching` | 위에 해당하지 않는다. |
 | - | 서비스 밖에서 회사 절차로 처리하기 | `external_change` | 자동으로 고르지 않는다. 배너를 꼭 바꿔야 하는지는 사람이 정한다(기획서 5-4). |
