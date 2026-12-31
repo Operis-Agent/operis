@@ -30,7 +30,14 @@ class Comparison:
     ci_low: float | None = None
     ci_high: float | None = None
     p_value: float | None = None
-    verdict: Verdict | None = None
+
+    @property
+    def verdict(self) -> Verdict | None:
+        if self.ci_low is None or self.ci_high is None:
+            return None
+        if self.ci_low > 0:
+            return "increased"
+        return "decreased" if self.ci_high < 0 else "no_clear_diff"
 
 
 def compare(a: GroupSums, b: GroupSums) -> Comparison | None:
@@ -49,14 +56,8 @@ def compare(a: GroupSums, b: GroupSums) -> Comparison | None:
         return Comparison(a_value, b_value, diff)
 
     error = sqrt(squared_error)
-    ci_low, ci_high = diff - Z_95 * error, diff + Z_95 * error
-    verdict: Verdict = "no_clear_diff"
-    if ci_low > 0:
-        verdict = "increased"
-    elif ci_high < 0:
-        verdict = "decreased"
     p_value = erfc(abs(diff) / error / sqrt(2))
-    return Comparison(a_value, b_value, diff, ci_low, ci_high, p_value, verdict)
+    return Comparison(a_value, b_value, diff, diff - Z_95 * error, diff + Z_95 * error, p_value)
 
 
 def _variance(group: GroupSums, mean: Fraction) -> Fraction:

@@ -14,7 +14,7 @@ Scope = Literal["day", "cumulative"]
 # 시작일부터 물은 날까지 하루에 한 줄. 마감은 asof_sales_day_coverage와 같은 다음 날 오전 6시다.
 _COVERAGE = """
 select d::date,
-       coalesce(s.orders_complete, false) and coalesce(c.status = 'complete', false),
+       coalesce(s.orders_complete and c.status = 'complete', false),
        experiment.clock() >= (d::date + 1 + time '06:00') at time zone 'Asia/Seoul'
 from experiment.approved_versions v
 cross join generate_series(
@@ -33,12 +33,12 @@ order by 1
 """
 
 # 고객마다 먼저 더한 뒤 제곱한다. 사지 않은 고객은 0원으로 들어간다.
+# net_amount는 부를 때마다 환불을 다시 찾으므로, 전체는 따로 더하지 않고 두 합을 더한다.
 _GROUP_SUMS = """
 with spent as (
     select customer_id,
            sum(net_amount) filter (where is_promo) as promo,
-           sum(net_amount) filter (where not is_promo) as nonpromo,
-           sum(net_amount) as total
+           sum(net_amount) filter (where not is_promo) as nonpromo
     from experiment.assigned_order_items
     where experiment_id = %(experiment_id)s and sales_date = any(%(dates)s)
     group by customer_id
@@ -49,7 +49,7 @@ left join spent s using (customer_id)
 cross join lateral (values
     ('promo', coalesce(s.promo, 0)),
     ('nonpromo', coalesce(s.nonpromo, 0)),
-    ('total', coalesce(s.total, 0))
+    ('total', coalesce(s.promo, 0) + coalesce(s.nonpromo, 0))
 ) m (metric, amount)
 where a.experiment_id = %(experiment_id)s
   and a.assigned_at < (%(day)s + 1)::timestamp at time zone 'Asia/Seoul'
