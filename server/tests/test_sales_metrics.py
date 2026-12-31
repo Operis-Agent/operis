@@ -3,8 +3,6 @@
 TEST_DB_URL에는 덤프를 넣은 계정의 주소를 DB 이름 없이 적는다. 바꾼 것은 모두 되돌린다.
 """
 
-import os
-from collections.abc import Iterator
 from datetime import date, datetime, timedelta, timezone
 
 import psycopg
@@ -19,24 +17,6 @@ LAST_DAY = date(2027, 2, 3)
 
 # 잠금이 고장 나도 바뀌는 줄이 없어야 한다. 실제로 바꾸는 문장이면 시연 DB가 망가진다.
 HARMLESS_WRITE = "update oms.order_items set paid_amount = 0 where false"
-
-
-@pytest.fixture
-def db_url(monkeypatch: pytest.MonkeyPatch) -> str:
-    """시연 DB의 주소. 없으면 건너뛴다. read_posong도 이 DB를 읽는다."""
-    url = os.environ.get("TEST_DB_URL")
-    if url is None:
-        pytest.skip("TEST_DB_URL이 없어 시연 DB로 확인하지 못함")
-    monkeypatch.setenv("AI_DB_URL", url)
-    return url
-
-
-@pytest.fixture
-def conn(db_url: str) -> Iterator[psycopg.Connection]:
-    """쓸 수 있는 연결. 끝나면 모두 되돌린다."""
-    with psycopg.connect(db_url, dbname="posong_demo_offset") as conn:
-        with conn.transaction(force_rollback=True):
-            yield conn
 
 
 def metrics_at(conn: psycopg.Connection, as_of: datetime, day: date) -> SalesMetrics:

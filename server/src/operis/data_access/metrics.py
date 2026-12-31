@@ -4,11 +4,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 from math import erfc, sqrt
-from typing import Literal
+
+from operis.contracts.tool_result import Verdict
 
 Z_95 = 1.95996
-
-Verdict = Literal["decreased", "increased", "no_clear_diff"]
 
 
 @dataclass(frozen=True)

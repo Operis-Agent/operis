@@ -19,6 +19,7 @@ from operis.contracts.tool_result import (
 _AS_OF = datetime(2027, 1, 28, 7, tzinfo=KST)
 _FROM, _TO = date(2027, 1, 21), date(2027, 1, 27)
 _OMITTED = "상품 164개를 생략했습니다. 많이 줄어든 상품부터 10개만 적었습니다."
+_LOW_COUNT = " 생략한 상품 가운데 102개는 고객이 적어 순서에 넣지 않았습니다."
 
 _NAMES = {
     "PRD-00001": "디어맨션 헤비 구스 롱패딩",
@@ -71,7 +72,7 @@ def _sales(query_no: int, conditions: ProductConditions, rows: list[ResultRow]) 
         as_of=_AS_OF,
         sources=["experiment.assigned_order_items", "experiment.assignments"],
         gaps=[],
-        next_action=_OMITTED if conditions.product_group == "non_promo" else None,
+        next_action=_OMITTED + _LOW_COUNT if conditions.product_group == "non_promo" else None,
     )
 
 
