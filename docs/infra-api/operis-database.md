@@ -62,13 +62,13 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | 질문, 물은 사람, 답변, 이어받은 값, 조회한 자료 | [질의응답](../chat/chat-agent.md) | 이미 있는 `investigations`, `investigation_queries`로 된다. |
 | AI가 응답하지 않아 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) 5절 | 이미 있는 칸으로 된다. `answer_text`는 `null`, `stop_reason`은 `failed`이고 `finished_at`을 함께 채운다. |
 | 자료가 없어 답하지 못한 질문 | [질의응답](../chat/chat-agent.md) | 이미 있는 `stop_reason`의 `no_more_data`로 찾는다. 볼 자료가 없다고만 답한 질문에만 쓰고, 일부라도 답했으면 `explained`로 둔다. 새 테이블은 만들지 않는다. |
-| queue(점검 queue, AI queue) | [시스템 구성](../common/system-architecture.md) | 라이브러리가 만드는 테이블을 쓴다. 후보는 Procrastinate다. |
+| queue(점검 queue, AI queue) | [시스템 구성](../common/system-architecture.md) | Procrastinate가 만드는 테이블을 쓴다. |
 | 채점 결과 | [채점](../evaluation/scoring.md) | 파일로 두고 테이블은 만들지 않는다. 시연 DB를 되돌리면 함께 지워지기 때문이다. |
 | 행사 중에 저장한 상세 페이지 화면과 부가 자료 | [화면](../data-dashboard/screens.md) | 이미 있는 `record_assets`로 된다. |
 
 **번호와 시각을 적는 규칙**
 
-- 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 라이브러리를 정한 뒤 한 번 더 확인한다.
+- 번호는 이미 있는 테이블처럼 `bigint`로 둔다. 계약 6에서 비워 둔 형식은 `experiment_id`, `conversation_id`, `job_id`가 `bigint`, `requested_by`가 `text`다. `job_id`는 Procrastinate의 작업 번호와 같은 형식이다(3.12.0의 테이블 정의로 확인).
 - `job_id`에는 외래 키를 걸지 않는다. queue의 테이블은 라이브러리가 지울 수 있다.
 - **걸린 시간을 재거나 앞뒤를 가리는 칸에는 실제 시각을 넣는다.** 시연에서 기준 시각을 고정하면 `experiment.clock()`이 늘 같은 값을 주기 때문이다. `runs`의 `queued_at`, `started_at`, `ended_at`과 `conversations.last_viewed_at`이 그렇고, `experiment.clock()`을 쓰지 않는다. 그 밖의 시각은 이미 있는 테이블처럼 `experiment.clock()`을 쓴다.
 - **AI의 읽기 전용 계정(`AI_DB_URL`)에는 도구가 읽는 새 테이블을 읽을 권한만 준다.** [제안] 2026.12.29 `experiment_version_promotions`, `experiment_plan_drafts`, `substitute_confirmations`, `document_chunks`다. 빠지면 도구가 '권한 없음'을 돌려준다. 비밀번호가 든 `users`와, 볼 수 없는 문서의 내용이 들어 있을 수 있는 `answer_check_failures`에는 주지 않는다. 도구가 읽는 새 테이블이 늘면 권한도 함께 더한다.
@@ -131,7 +131,7 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 | `investigation_id` | `bigint` | 예 | `investigations`를 가리킨다. |
 | `experiment_id` | `bigint` | 예 | [제안] 2026.12.29 어느 실험의 작업인지. `job`이 `experiment_plan`이나 `record_draft`이면 꼭 채운다. 계약 8 v2에 들어 있다. |
 | `job` | `text` | 아니요 | `investigation`, `chat`, `experiment_plan`, `record_draft`, `auto_scoring` |
-| `as_of` | `timestamptz` | 아니요 | 기준 시각 |
+| `as_of` | `timestamptz` | 아니요 | 기준 시각. 작업에 적힌 `as_of`를 옮긴다. 조사는 `target_date` 다음 날 오전 7시다([API](api.md) 2절). |
 | `queued_at`, `started_at`, `ended_at` | `timestamptz` | 예 | 실제 시각 |
 | `result` | `text` | 예 | `done`, `failed`. `ended_at`과 함께 비거나 함께 찬다. |
 
@@ -291,5 +291,5 @@ DB팀이 `experiment` 스키마에 만들었다. 이 밖에 시연 시각을 두
 
 ## 아직 정하지 않은 것
 
-- [ ] queue 라이브러리. 정하면 `job_id`의 형식, `queued_at`을 가져올 곳, 꺼진 worker의 작업을 다시 실행하는 방법을 확인한다. (팀)
+- [x] queue 라이브러리 → Procrastinate 3.12.0. `job_id`는 `bigint`, `queued_at`은 `procrastinate_events`(3-2절), 꺼진 worker의 작업은 다시 실행하지 않고 닫는다([조사 순서](../investigation/flow.md) 6절).
 - [x] 임베딩의 길이와 「대체 상품 확인 기록」 최신판의 모양 → 3-2절
