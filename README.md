@@ -97,6 +97,7 @@ Windows에서 전부터 쓰던 폴더는 처음 한 번 `web`에서 `npm run for
 
 1. [설계 문서 안내](docs/README.md)에서 맡은 폴더를 확인한다.
 2. 브랜치, 커밋, PR, 먼저 합의할 변경은 [AGENTS.md](AGENTS.md)를 따른다. 코딩 에이전트도 같은 파일을 읽는다.
+3. Claude는 저장소 맨 위 폴더에서 연다. `web/` 같은 안쪽 폴더에서 열면 `AGENTS.md`의 규칙을 읽지 않을 수 있다.
 
 ## 배포
 
