@@ -12,7 +12,7 @@
 | 서로 넘기는 값의 모양(계약 8개) | `docs/업무_연결과_계약.md` 3절 |
 | 이미 정한 것과 이유 | `docs/common/decisions.md`, 에이전트에 관한 것은 `docs/팀원과_같이_볼_것.md` |
 | 직무별로 볼 수 있는 것, AI에 보내는 자료 | `docs/common/security.md` |
-| 누가 어느 코드를 맡는지 | GitHub Issue #89의 코드 담당표 |
+| 누가 어느 코드를 맡는지 | `docs/업무분담표.md` 1절의 코드 담당 |
 
 코드를 고치기 전에 `README.md`와 맡은 기능의 설계 문서를 읽는다. 기획서(`docs/planning/`)와 설계 문서가 다르면 기획서가 맞다. `docs/archive/`는 근거로 쓰지 않는다.
 

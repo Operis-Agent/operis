@@ -81,7 +81,7 @@ flowchart LR
 
 | 폴더 | 담는 것 | 맡는 팀 | 부르면 안 되는 것 |
 |---|---|---|---|
-| `api` | 화면과 쇼핑몰이 부르는 API | 대화·실험팀 | `agent`, `worker`, AI 모델 |
+| `api` | 화면과 쇼핑몰이 부르는 API | 기능을 만든 사람 [확정] 2026.12.31 | `agent`, `worker`, AI 모델 |
 | `worker` | 점검 worker와 AI worker의 실행 | 대화·실험팀 | `api` |
 | `agent` | 원인 조사, 질의응답, 초안 작성, AI 모델 호출 | 두 팀 | `api`, `worker`, 저장소에 직접 연결 |
 | `data_access` | 저장소 연결, 계산, AI가 쓰는 도구 | 두 팀 | `contracts`를 뺀 전부 |

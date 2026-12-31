@@ -18,14 +18,14 @@ docs/
 
 ## 폴더마다 맡는 파트
 
-| 폴더 | 맡는 파트 | 브랜치 | 함께 볼 코드 (`server/src/operis`) |
-|---|---|---|---|
-| `investigation/` | 조사 흐름 | `docs/investigation` | `agent/investigation`, `agent/llm` |
-| `tools/` | 도구와 안전장치 | `docs/tools` | `data_access/tools`, `agent/answer_check` |
-| `chat/` | 대화와 A/B 설계 | `docs/chat` | `agent/chat`, `agent/experiment_plan`, `data_access/documents`, `ingestion` |
-| `evaluation/` | 실험과 검증 | `docs/evaluation` | `agent/record_draft`, `server/tests` |
+| 폴더 | 맡는 파트 | 함께 볼 코드 (`server/src/operis`) |
+|---|---|---|
+| `investigation/` | 조사 흐름 | `agent/investigation`, `agent/llm`, `rules`의 점검과 알림, `api`의 공통 틀 |
+| `tools/` | 도구와 안전장치 | `data_access/tools`, `data_access/posong`, `agent/answer_check`, `rules`의 대안 상품 조건 |
+| `chat/` | 대화와 A/B 설계 | `agent/chat`, `agent/experiment_plan`, `data_access/documents`, `ingestion` |
+| `evaluation/` | 실험과 검증 | `agent/record_draft`, `worker`, `data_access/operis_db` |
 
-`evaluation/chat-answers.md`는 조사 흐름과 도구와 안전장치가 쓴다. 폴더 밖의 나머지 규칙은 [CLAUDE.md](../CLAUDE.md)에 있다.
+`evaluation/chat-answers.md`는 조사 흐름과 도구와 안전장치가 쓴다. 누가 어느 파트인지는 [업무분담표](업무분담표.md) 1절에, 나머지 규칙은 [AGENTS.md](../AGENTS.md)에 있다.
 
 ## 처음 시작하는 사람
 

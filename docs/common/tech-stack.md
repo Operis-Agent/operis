@@ -37,11 +37,12 @@
 |---|---|---|
 | 회사 DB 조회 | psycopg로 이름을 붙여 미리 써 둔 SQL을 실행 | 2.1-3 |
 | Operis DB 저장 | SQLAlchemy | 2.1-3 |
+| Operis DB의 구조 변경 | Alembic. 이유는 [의사결정 기록](decisions.md) SD-29 [확정] 2026.12.31 | 없음 |
 | 화면과 서버 | REST. AI의 진행 상황은 SSE | 1.4-1 |
 | queue와 worker | queue는 PostgreSQL 테이블. 라이브러리는 Procrastinate 3.12.0 [확정] 2026.12.31 | 2.4-2 |
 | AI 모델 | 하나로 시작하고, 설정만 바꿔 교체할 수 있게 호출하는 코드를 한곳에 둠 | 2.2-3, 2.2-4 |
 | 개발 환경 | Docker Compose, Python 3.13, Node.js 22 | 2.4-3 |
-| 패키지와 검사 | uv, Ruff, pytest, import-linter, npm, ESLint | 기술 스택 6.1절 |
+| 패키지와 검사 | uv, Ruff, pytest, import-linter, npm, ESLint. 타입은 pyright, 화면 포맷은 Prettier, 비밀 값은 gitleaks [확정] 2026.12.31 | 기술 스택 6.1절 |
 
 ## 4. 고르는 기준
 
