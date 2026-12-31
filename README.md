@@ -37,6 +37,35 @@ npm run dev
 
 worker는 queue 라이브러리를 정한 뒤 연결한다. 지금 실행하면 안내 문구만 나오고 끝난다.
 
+## 시연 DB
+
+회사 DB를 읽는 코드를 만들거나 시험할 때 쓴다. 각자 컴퓨터에 하나씩 둔다. Docker와 팀에서 받은 덤프(`posong_demo_*.sql.gz`)가 필요하다. 덤프는 저장소에 올리지 않는다.
+
+저장소의 맨 위 폴더에서 실행한다. `덤프폴더`만 받은 파일이 있는 폴더로 바꾼다. Windows에서는 PowerShell을 쓴다.
+
+```bash
+# 1. DB 켜기. 이 컴퓨터에서만 접속된다.
+docker run -d --name operis-pg -e POSTGRES_USER=operis -e POSTGRES_PASSWORD=operis -p 127.0.0.1:5433:5432 -v operis-pgdata:/var/lib/postgresql/data pgvector/pgvector:pg16
+
+# 2. 덤프와 읽기 전용 계정을 만드는 파일을 복사하기
+docker cp "덤프폴더" operis-pg:/dumps
+docker cp server/src/operis/data_access/posong/reader_role.sql operis-pg:/dumps/
+
+# 3. 파일마다 같은 이름의 DB를 만들어 넣기. 다 넣은 DB의 이름이 한 줄씩 나온다.
+docker exec operis-pg sh -c 'until pg_isready -q -h 127.0.0.1 -U operis; do sleep 1; done; for f in /dumps/*.sql.gz; do db=$(basename $f .sql.gz); gzip -t $f && createdb -U operis $db && gzip -dc $f | psql -U operis -d $db -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction && psql -U operis -d $db -q -v ON_ERROR_STOP=1 -v password=operis_reader -f /dumps/reader_role.sql -c analyze && echo $db; done'
+```
+
+`server/.env`에 아래 두 줄을 적는다. DB 이름은 코드가 붙인다.
+
+```text
+AI_DB_URL=postgresql://operis_reader:operis_reader@127.0.0.1:5433
+TEST_DB_URL=postgresql://operis:operis@127.0.0.1:5433
+```
+
+- 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
+- 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.
+- 시연 시계(`experiment.demo_clock`)는 넣는 순간부터 흐르므로 여기서 넣지 않는다. 시연을 시작할 때 넣는다([회사 DB](docs/common/company-db.md) 3절). `posong_demo_offset`의 덤프에는 2026년 12월 24일부터 흐르는 시계가 이미 들어 있다.
+
 ## 검사
 
 PR을 올리면 GitHub Actions의 `check`가 아래 검사와 비밀 값 검사를 자동으로 실행한다. 바꾼 폴더의 검사만 돌고, 문서만 바꾼 PR은 코드 검사를 건너뛴다. 올리기 전에 직접 실행해 확인한다. 명령은 Windows와 Mac에서 같다.
@@ -49,7 +78,10 @@ uv run ruff check .
 uv run lint-imports             # 폴더끼리 부르는 규칙
 uv run pyright                  # 타입
 uv run pytest
+uv run --env-file .env pytest   # 시연 DB를 쓰는 테스트까지
 ```
+
+시연 DB를 쓰는 테스트는 GitHub Actions에서 건너뛴다. `data_access/posong`을 고쳤으면 [시연 DB](#시연-db)를 준비해 마지막 명령으로 확인한다.
 
 ```bash
 cd web
