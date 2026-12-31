@@ -53,7 +53,7 @@
 
 **읽는 순서** (기획서 7-1, `04_쇼핑몰화면_요청서.md` 5절)
 
-1. 트랜잭션을 시작하고 `experiment.demo_as_of()`로 지금의 기준 시각을 얻는다. 화면에서 날짜를 골랐으면 그 시각을 쓴다([API](../infra-api/api.md) 1절). [제안]
+1. 트랜잭션을 시작하고 `experiment.demo_as_of()`로 지금의 기준 시각을 얻는다. 화면에서 날짜를 골랐으면 그 시각을 쓴다([API](../infra-api/api.md) 1절). [제안] AI worker는 queue의 작업에 적힌 시각을 쓴다(API 2절). [제안] 2026.12.31
 2. `SET LOCAL posong.as_of`로 그 시각을 설정한다. `SET LOCAL`은 그 트랜잭션에서만 유효해, 연결을 다시 써도 앞 요청의 시각이 남지 않는다.
 3. `experiment.asof_`로 시작하는 뷰에서 읽는다.
 
@@ -67,6 +67,10 @@
   - **등록 창:** 행사 상품과 할인율
   - **설정안의 비교 상품 후보:** 행사 상품
   - **대안 상품:** 행사 상품. 할인율은 읽지 않는다. 시작 전인 행사는 `marketing.promotions`의 `starts_at`으로 찾는다.
+- **우리가 저장한 점검과 조사도 기준 시각으로 거른다.** [제안] 2026.12.31 시연 DB에는 2월 3일분까지의 점검이 미리 들어 있어([시연](demo.md) 1절), 거르지 않으면 1월 28일 화면에 2월의 점검이 섞인다.
+  - **점검:** `daily_checks.as_of_at`이 기준 시각과 같거나 앞선 줄만 읽는다. '자기잠식 의심'에서 가장 최근 점검은 1.28 9시에는 1.27분, 2.4 9시에는 2.3분이다.
+  - **조사:** `check_id`가 가리키는 점검이 여기에 드는 것만 읽는다. queue에서 아직 기다리는 조사는 `target_date`의 점검으로 본다.
+  - `run_at`과 `started_at`으로 거르지 않는다. 미리 한꺼번에 실행하면 두 칸에는 실행할 때의 기준 시각이 들어가기 때문이다.
 - **기준 시각에 맞춘 뷰는 9개다**(2026.12.28 덤프로 확인): `asof_campaigns`, `asof_promotion_status`, `asof_orders`, `asof_order_item_adjustments`, `asof_sales_day_coverage`, `asof_inventories`, `asof_inventory_daily_snapshots`, `asof_stockout_periods`, `asof_exposure_assignments`. 가격, 행사 상품, 할인율, 기획전에는 뷰가 없다.
 - `experiment.demo_as_of()`는 `experiment.demo_clock`에 행이 있어야 값을 준다. 받은 덤프에는 비어 있으므로 시연을 시작할 때 기준 시각을 먼저 넣는다.
 - 장면마다의 기준 시각은 [시연](demo.md) 1절에 있다.
