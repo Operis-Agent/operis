@@ -13,6 +13,9 @@
 /server/src/operis/agent/answer_check/        @Serin-srk @noohsss
 /server/src/operis/data_access/tools/         @Serin-srk @noohsss
 /server/src/operis/data_access/posong/        @Serin-srk @noohsss
+# 계약 5(문서와 과거 사례)를 돌려주는 도구라 주는 사람도 본다.
+/server/src/operis/data_access/tools/documents.py   @Serin-srk @s100422
+/server/src/operis/data_access/tools/past_cases.py  @Serin-srk @s100422
 /server/src/operis/agent/chat/                @s100422 @Xnarin
 /server/src/operis/agent/experiment_plan/     @s100422 @Xnarin
 /server/src/operis/data_access/documents/     @s100422 @Xnarin
