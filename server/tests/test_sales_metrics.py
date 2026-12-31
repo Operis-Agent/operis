@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta, timezone
 import psycopg
 import pytest
 
-from operis.data_access.posong.connection import Scenario, read_posong
+from operis.data_access.posong.connection import Scenario, read_posong, set_as_of
 from operis.data_access.posong.sales_metrics import Metric, SalesMetrics, Scope, sales_metrics
 
 KST = timezone(timedelta(hours=9))
@@ -215,15 +215,24 @@ def test_connection_blocks_writes_even_for_owner(monkeypatch: pytest.MonkeyPatch
 @needs_db
 def test_connection_sets_as_of(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AI_DB_URL", os.environ["TEST_DB_URL"])
-    clock = "select experiment.clock() = %s, experiment.clock() >= '2027-01-28 09:00+09'"
 
     with read_posong("offset", AFTER_END) as conn:
-        assert conn.execute(clock, [AFTER_END]).fetchone() == (True, True)
-    with read_posong("offset") as conn:  # 덤프에 든 시연 시계
-        assert conn.execute(clock, [AFTER_END]).fetchone() == (False, True)
-    with pytest.raises(RuntimeError, match="기준 시각"):  # 시계가 비어 있음
-        with read_posong("gap"):
-            pass
+        assert conn.execute("select experiment.clock()").fetchone() == (AFTER_END,)
+
+
+@needs_db
+def test_as_of_falls_back_to_demo_clock(conn: psycopg.Connection) -> None:
+    clock_starts = datetime(2027, 1, 28, 9, tzinfo=KST)
+    conn.execute("delete from experiment.demo_clock")
+    with pytest.raises(RuntimeError, match="기준 시각"):
+        set_as_of(conn, None)
+
+    conn.execute("insert into experiment.demo_clock values (true, now(), %s)", [clock_starts])
+    set_as_of(conn, None)
+
+    row = conn.execute("select experiment.clock()").fetchone()
+    assert row is not None
+    assert clock_starts <= row[0] < clock_starts + timedelta(minutes=1)
 
 
 def test_bad_inputs_are_refused_before_connecting() -> None:

@@ -24,11 +24,15 @@ def read_posong(scenario: Scenario, as_of: datetime | None = None) -> Iterator[p
 
     with psycopg.connect(os.environ["AI_DB_URL"], dbname=f"posong_demo_{scenario}") as conn:
         conn.read_only = True
-        row = conn.execute(
-            "select coalesce(%s::timestamptz, experiment.demo_as_of())::text", [as_of]
-        ).fetchone()
-        # 비워 두면 DB가 실제 시각을 써서, 못 읽은 것이 '없음'으로 나간다.
-        if row is None or row[0] is None:
-            raise RuntimeError("기준 시각이 없어 회사 DB를 읽을 수 없습니다.")
-        conn.execute("select set_config('posong.as_of', %s, true)", [row[0]])
+        set_as_of(conn, as_of)
         yield conn
+
+
+def set_as_of(conn: psycopg.Connection, as_of: datetime | None) -> None:
+    row = conn.execute(
+        "select coalesce(%s::timestamptz, experiment.demo_as_of())::text", [as_of]
+    ).fetchone()
+    # 비워 두면 DB가 실제 시각을 써서, 못 읽은 것이 '없음'으로 나간다.
+    if row is None or row[0] is None:
+        raise RuntimeError("기준 시각이 없어 회사 DB를 읽을 수 없습니다.")
+    conn.execute("select set_config('posong.as_of', %s, true)", [row[0]])
