@@ -88,7 +88,7 @@
 | 하는 쪽 | 코드 |
 | 읽는 값 | queue의 작업, `daily_checks`, `daily_check_metrics`, `experiment_versions`의 `starts_at`과 `ends_at`, 앞 조사의 `carryover`(1절) |
 | 하는 일 | 조사 한 줄을 만들고 시작 자료를 읽는다. 줄을 만들 때 `kind`, `experiment_id`, `check_id`, `job_id`, `conversation_id`를 함께 넣고, 마케터가 부탁했으면 `question_text`와 `asked_by`도 넣는다([State](state.md) 3절). [질의응답](../chat/chat-agent.md) 6, 7절이 진행 중인 조사와 결과를 보여 줄 대화를 이 칸으로 찾기 때문이다. '상품별 결제액'을 비행사 상품으로 한 번, 비교 상품으로 한 번 조회한다. 둘 다 시작일부터 조사하는 날까지다. 상품을 하나씩만 보면 비교 상품을 합친 감소가 가장 크다는 것을 놓칠 수 있다(7절). |
-| 쓰는 값 | `experiment_id`, `investigation_id`, `run_id`, `as_of`, `starts_at`, `check`, `request_text`, `open_questions`, `queries`(처음 두 줄) |
+| 쓰는 값 | `experiment_id`, `investigation_id`, `run_id`, `as_of`, `starts_at`, `ends_at`, `check`, `request_text`, `open_questions`, `queries`(처음 두 줄) |
 | 다음 단계 | 2. 원인 후보 세우기 |
 | 잘못됐을 때 | 점검 결과가 없거나 `data_issue`면 시작하지 않는다. 상품별 결제액 조회가 실패하면 실패한 채로 `queries`에 남기고 계속한다. |
 | AI에게 줄 지시의 요점 | - |
