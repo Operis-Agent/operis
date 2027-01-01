@@ -4,12 +4,11 @@ from collections.abc import Callable
 from datetime import datetime
 from typing import Literal
 
-from operis.contracts.tool_result import Diff, Gap, ProductConditions, ResultRow, ToolResult
+from operis.contracts.tool_result import Diff, ProductConditions, ResultRow, ToolResult
 from operis.data_access.metrics import Comparison
 from operis.data_access.posong.compared_rows import ComparedRow
+from operis.data_access.posong.experiment_days import ExperimentDay
 from operis.data_access.posong.products import Product
-from operis.data_access.posong.sales_metrics import SalesDay
-from operis.data_access.posong.view_metrics import ViewDay
 from operis.data_access.tools._run import InvalidInput
 
 Unit = Literal["원", "회"]
@@ -29,9 +28,9 @@ LOW_COUNT = (
 )
 
 
-def asked_days[Day: (SalesDay, ViewDay)](
-    days: list[Day], conditions: ProductConditions, subject: str
-) -> list[Day]:
+def asked_days(
+    days: list[ExperimentDay], conditions: ProductConditions, subject: str
+) -> list[ExperimentDay]:
     """실험 기간 가운데 물은 날. subject는 안내의 주어("결제액은")다."""
     if not days:
         raise ValueError("승인된 실험이 아닙니다.")
@@ -136,10 +135,10 @@ def compared_result(
     query_no: int,
     as_of: datetime | None,
     conditions: ProductConditions,
+    days: list[ExperimentDay],
     chosen: list[Product],
     rows: list[ResultRow],
     sources: list[str],
-    gaps: list[Gap],
     next_action: str | None,
 ) -> ToolResult:
     """조회한 결과. rows가 비었으면 물은 날이 모두 빠진 것이다."""
@@ -153,6 +152,6 @@ def compared_result(
         conditions=conditions.model_dump(mode="json") | {"product_count": len(chosen)},
         as_of=as_of,
         sources=sources,
-        gaps=gaps,
+        gaps=[gap for day in days for gap in day.gaps],
         next_action=next_action if rows else _MISSING,
     )

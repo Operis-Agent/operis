@@ -11,7 +11,7 @@ from operis.contracts.tool_result import EntryPath, ProductConditions, ResultRow
 from operis.data_access.posong.compared_rows import ComparedRow
 from operis.data_access.posong.connection import Scenario
 from operis.data_access.posong.products import experiment_products
-from operis.data_access.posong.view_metrics import Views, compare_views, view_days
+from operis.data_access.posong.view_metrics import PathsAndProducts, compare_views, view_days
 from operis.data_access.tools._compare import (
     LOW_COUNT,
     TOTAL,
@@ -21,7 +21,7 @@ from operis.data_access.tools._compare import (
     pick_rows,
     to_row,
 )
-from operis.data_access.tools._run import InvalidInput, choose_products, run_tool
+from operis.data_access.tools._run import choose_products, run_tool
 
 _ALLOWED = ("product_group", "product_codes", "period_from", "period_to", "entry_path")
 _SEARCH_AND_LIST = "search_and_list"
@@ -43,17 +43,13 @@ def product_views(
     """params는 AI가 넣은 조건이고, 나머지는 코드가 넣는다. 실패해도 예외를 내지 않는다."""
 
     def read(conn: psycopg.Connection, conditions: ProductConditions) -> ToolResult:
-        if conditions.product_group is None and conditions.product_codes is None:
-            raise InvalidInput(
-                "product_group과 product_codes 가운데 하나를 반드시 넣어 다시 조회하세요."
-            )
         # 승인 전에는 상품 목록도 비어 있으므로, 승인됐는지를 보는 날짜를 먼저 읽는다.
         days = asked_days(view_days(conn, experiment_id), conditions, "상세 조회는")
         chosen = choose_products(experiment_products(conn, experiment_id), conditions)
         ids = [p.id for p in chosen]
         dates = [day.day for day in days if day.counted]
 
-        def compare(rows: dict[str, Views]) -> dict[str, ComparedRow]:
+        def compare(rows: dict[str, PathsAndProducts]) -> dict[str, ComparedRow]:
             return compare_views(conn, experiment_id, dates, conditions.period_to, rows)
 
         rows: list[ResultRow] = []
@@ -76,13 +72,18 @@ def product_views(
                     compare({key: (paths, ids) for key, paths in _PATHS.items()})
                 )
             sources = ["experiment.customer_events", "experiment.assignments", *sources]
-        gaps = [gap for day in days for gap in day.gaps]
         return compared_result(
-            query_no, as_of, conditions, chosen, rows, sources, gaps, next_action
+            query_no, as_of, conditions, days, chosen, rows, sources, next_action
         )
 
     return run_tool(
-        read, allowed=_ALLOWED, scenario=scenario, as_of=as_of, query_no=query_no, params=params
+        read,
+        allowed=_ALLOWED,
+        products_required=True,
+        scenario=scenario,
+        as_of=as_of,
+        query_no=query_no,
+        params=params,
     )
 
 

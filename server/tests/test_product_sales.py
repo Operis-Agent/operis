@@ -11,10 +11,10 @@ from operis.contracts.tool_result_fakes import PRODUCT_SALES_COMPARISON, PRODUCT
 from operis.data_access.metrics import Comparison
 from operis.data_access.posong.compared_rows import ComparedRow
 from operis.data_access.posong.connection import Scenario, read_posong, set_as_of
+from operis.data_access.posong.experiment_days import ExperimentDay
 from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.sales_metrics import (
-    SalesDay,
-    compare_rows,
+    compare_sales,
     count_buyers,
     sales_metrics,
 )
@@ -201,7 +201,7 @@ def test_customer_of_two_products_is_counted_once(changed: psycopg.Connection) -
     dates = [date(2027, 1, day) for day in range(21, 28)]
     ids = [p.id for p in experiment_products(changed, 1) if p.role != "promo"]
 
-    row = compare_rows(changed, 1, dates, dates[-1], {"total": ids})["total"]
+    row = compare_sales(changed, 1, dates, dates[-1], {"total": ids})["total"]
 
     assert count_buyers(changed, 1, dates, ids) == row.customers
 
@@ -250,7 +250,7 @@ def test_customer_number_is_not_echoed(
 ) -> None:
     monkeypatch.setattr(_run, "read_posong", MagicMock())
     monkeypatch.setattr(sales_tool, "experiment_products", lambda *_: [])
-    days = [SalesDay(date(2027, 1, day), True, True, AS_OF, AS_OF) for day in range(21, 28)]
+    days = [ExperimentDay(date(2027, 1, day), True, True, []) for day in range(21, 28)]
     monkeypatch.setattr(sales_tool, "sales_days", lambda *_: days)
 
     result = ask(WEEK | change)

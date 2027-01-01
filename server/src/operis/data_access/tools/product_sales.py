@@ -6,10 +6,10 @@ from datetime import datetime
 import psycopg
 from pydantic import JsonValue
 
-from operis.contracts.tool_result import Gap, ProductConditions, ResultRow, ToolResult
+from operis.contracts.tool_result import ProductConditions, ResultRow, ToolResult
 from operis.data_access.posong.connection import Scenario
 from operis.data_access.posong.products import Product, experiment_products
-from operis.data_access.posong.sales_metrics import compare_rows, count_buyers, sales_days
+from operis.data_access.posong.sales_metrics import compare_sales, count_buyers, sales_days
 from operis.data_access.tools._compare import OTHERS, TOTAL, asked_days, compared_result, pick_rows
 from operis.data_access.tools._run import choose_products, run_tool
 
@@ -30,7 +30,7 @@ def product_sales(
         days = asked_days(sales_days(conn, experiment_id), conditions, "결제액은")
         products = experiment_products(conn, experiment_id)
         chosen = choose_products(products, conditions)
-        dates = [day.day for day in days if day.usable]
+        dates = [day.day for day in days if day.counted]
 
         rows: list[ResultRow] = []
         next_action = None
@@ -45,15 +45,14 @@ def product_sales(
             rows, next_action = pick_rows(
                 chosen,
                 others,
-                compare_rows(conn, experiment_id, dates, conditions.period_to, ids_by_row),
+                compare_sales(conn, experiment_id, dates, conditions.period_to, ids_by_row),
                 lambda unseen: count_buyers(conn, experiment_id, dates, [p.id for p in unseen]),
                 top=TOTAL,
                 unit="원",
             )
             sources = ["experiment.assigned_order_items", "experiment.assignments"]
-        gaps = [Gap(from_=d.gap_from, to=d.gap_to, arm="both") for d in days if not d.usable]
         return compared_result(
-            query_no, as_of, conditions, chosen, rows, sources, gaps, next_action
+            query_no, as_of, conditions, days, chosen, rows, sources, next_action
         )
 
     return run_tool(

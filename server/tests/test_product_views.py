@@ -33,9 +33,8 @@ def ask(
     params: dict[str, Any], scenario: Scenario = "offset", as_of: datetime = AS_OF
 ) -> ToolResult:
     result = product_views(scenario, as_of, 1, 1, params)
-    check_tool_result(result)
-    if result.status == "ok":
-        check_compared_products(result)
+    check = check_compared_products if result.status == "ok" else check_tool_result
+    check(result)
     return result
 
 
@@ -246,7 +245,7 @@ def test_hidden_viewers_are_counted_on_the_asked_path() -> None:
 
 @pytest.mark.usefixtures("reader")
 def test_products_with_few_viewers_are_hidden() -> None:
-    result = ask(BANNER | {"product_group": "non_promo", "entry_path": "other"})
+    result = ask(WEEK | {"product_group": "non_promo", "entry_path": "other"})
 
     assert result.rows[0].row_key == "other" and result.rows[0].status == "ok"
     assert "고객이 적어 순서에 넣지 않았습니다" in (result.next_action or "")
@@ -307,7 +306,8 @@ def test_customer_of_two_paths_is_counted_once(changed: psycopg.Connection) -> N
 def test_wrong_input_is_refused(
     monkeypatch: pytest.MonkeyPatch, change: dict[str, Any], message: str
 ) -> None:
-    monkeypatch.setattr(_run, "read_posong", MagicMock())
+    # DB가 꺼져 있어도 '조회 실패'가 아니라 고칠 곳을 알려 준다.
+    monkeypatch.setattr(_run, "read_posong", MagicMock(side_effect=psycopg.OperationalError))
 
     result = ask(WEEK | change)
 
