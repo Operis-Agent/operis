@@ -101,6 +101,14 @@ def sales_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentD
     return days
 
 
+def orders_closed(conn: psycopg.Connection, day: date) -> bool:
+    """그날의 주문이 모두 들어와 마감됐는지. 빠진 것이 주문인지 배정인지 가릴 때 쓴다."""
+    row = conn.execute(
+        "select is_closed from experiment.asof_sales_day_coverage where sales_date = %s", [day]
+    ).fetchone()
+    return row is not None and bool(row[0])
+
+
 def sales_metrics(conn: psycopg.Connection, experiment_id: int, day: date) -> SalesMetrics:
     """시작일부터 day까지의 지표. conn에는 기준 시각이 설정돼 있어야 한다(read_posong)."""
     days = [d for d in sales_days(conn, experiment_id) if d.day <= day]

@@ -1,0 +1,136 @@
+"""매일 점검. 순서는 docs/data-dashboard/daily-check.md 1, 5절.
+
+점검만 저장하고 조사는 넣지 않는다.
+  python -m operis.worker.daily_check offset
+"""
+
+import sys
+from dataclasses import asdict, dataclass
+from datetime import date, datetime
+
+import psycopg
+
+from operis.data_access.operis_db.connection import write_operis
+from operis.data_access.operis_db.daily_checks import (
+    ApprovedRule,
+    approved_rules,
+    days_to_check,
+    last_streak,
+    save_check,
+)
+from operis.data_access.posong.connection import Scenario, read_posong, set_as_of
+from operis.data_access.posong.sales_metrics import SalesMetrics, orders_closed, sales_metrics
+from operis.rules.daily_check import (
+    CheckResult,
+    CheckRule,
+    DayFacts,
+    MissingRecord,
+    Streak,
+    judge_day,
+)
+
+
+@dataclass(frozen=True)
+class SavedCheck:
+    check_id: int
+    experiment_id: int
+    target_date: date
+    result: CheckResult
+
+
+def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> list[SavedCheck]:
+    """밀린 날까지 모두 점검해 저장한다. now가 없으면 DB의 시연 시계를 쓴다.
+
+    한 날이 실패하면 그 실험은 거기서 멈춘다. 앞 날이 빠지면 이어진 날수가 틀리기 때문이다.
+    다른 실험은 계속하고, 실패는 끝에서 모아 알린다.
+    """
+    saved: list[SavedCheck] = []
+    errors: list[Exception] = []
+    with write_operis(scenario) as conn:
+        # 점검할 날의 기준 시각으로 바꾸기 전에 지금 시각과 할 일을 먼저 읽는다.
+        with conn.transaction():
+            set_as_of(conn, now)
+            row = conn.execute("select experiment.clock()").fetchone()
+            assert row is not None
+            run_at: datetime = row[0]
+            todo = [
+                (rule, days_to_check(conn, rule.experiment_id)) for rule in approved_rules(conn)
+            ]
+        for rule, days in todo:
+            try:
+                for day, as_of in days:
+                    saved.append(_check_day(conn, scenario, rule, day, as_of, run_at))
+            except Exception as error:
+                error.add_note(f"{scenario}의 실험 {rule.experiment_id} 점검이 멈춤")
+                errors.append(error)
+    if errors:
+        raise ExceptionGroup("매일 점검을 끝내지 못했습니다.", errors)
+    return saved
+
+
+def _check_day(
+    conn: psycopg.Connection,
+    scenario: Scenario,
+    approved: ApprovedRule,
+    day: date,
+    as_of: datetime,
+    run_at: datetime,
+) -> SavedCheck:
+    experiment_id = approved.experiment_id
+    with read_posong(scenario, as_of) as reader:
+        metrics = sales_metrics(reader, experiment_id, day)
+        missing: MissingRecord | None = None
+        if day in metrics.excluded_dates:
+            missing = "assignments" if orders_closed(reader, day) else "orders"
+
+    result = judge_day(
+        _facts(day, missing, metrics),
+        Streak(*last_streak(conn, experiment_id)),
+        CheckRule(
+            approved.allocation_a_bps, approved.ratio_p_threshold, approved.alert_streak_days
+        ),
+    )
+    check_id = save_check(
+        conn,
+        {
+            **asdict(result),
+            "experiment_id": experiment_id,
+            "target_date": day,
+            "run_at": run_at,
+            "as_of_at": as_of,
+            "n_a": metrics.n_a,
+            "n_b": metrics.n_b,
+            "excluded_dates": metrics.excluded_dates,
+        },
+        metrics.comparisons,
+    )
+    return SavedCheck(check_id, experiment_id, day, result)
+
+
+def _facts(day: date, missing: MissingRecord | None, metrics: SalesMetrics) -> DayFacts:
+    found = metrics.comparisons
+    promo, nonpromo = found.get(("promo", "day")), found.get(("nonpromo", "day"))
+    stacked_nonpromo = found.get(("nonpromo", "cumulative"))
+    stacked_total = found.get(("total", "cumulative"))
+    return DayFacts(
+        day=day,
+        missing=missing,
+        n_a=metrics.n_a,
+        n_b=metrics.n_b,
+        promo_diff=promo and promo.diff,
+        nonpromo_diff=nonpromo and nonpromo.diff,
+        nonpromo_verdict=stacked_nonpromo and stacked_nonpromo.verdict,
+        total_verdict=stacked_total and stacked_total.verdict,
+    )
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        sys.exit("사용법: python -m operis.worker.daily_check 상황(예: offset)")
+    for check in run_daily_checks(sys.argv[1]):  # type: ignore[arg-type]
+        alert = " 알림" if check.result.alert_sent else ""
+        print(f"{check.target_date} {check.result.status}{alert}")
+
+
+if __name__ == "__main__":
+    main()
