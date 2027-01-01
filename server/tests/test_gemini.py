@@ -34,8 +34,10 @@ TOOL_CALL: dict[str, Any] = {
     "name": "stock",
     "params": {
         "product_group": "non_promo",
+        "product_codes": None,
         "period_from": "2027-02-01",
         "period_to": "2027-02-03",
+        "size_code": None,
     },
     "reason": "품절을 본다.",
 }
@@ -191,7 +193,7 @@ def test_ai_can_choose_a_tool_or_answer(server: FakeGemini) -> None:
         ),
         (
             {"tool_call": TOOL_CALL | {"params": {"period_from": "2027-02-01"}}},
-            '$.tool_call.params: required ["period_from", "period_to"]',
+            '$.tool_call.params: required ["product_group", "product_codes", "period_from"',
         ),
         ({"tool_call": TOOL_CALL, "answer": {"kind": "kept"}}, "하나만"),
         ({"kind": "kept"}, "하나만"),

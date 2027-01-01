@@ -15,7 +15,7 @@ from operis.contracts.tool_result import ProductConditions
 def _params(model: type[BaseModel], *names: str) -> dict[str, JsonValue]:
     """계약의 조건 가운데 AI가 넣을 수 있는 칸만 고른 형식.
 
-    쓰지 않는 칸도 null로 적게 한다. 비워도 되는 칸이면 AI가 상품 묶음처럼 필요한 것도 빠뜨린다.
+    쓰지 않는 칸도 null로 적게 해, AI가 칸마다 넣을지 정하게 한다.
     """
     schema = model.model_json_schema()
     return {
