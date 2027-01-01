@@ -1,0 +1,23 @@
+name: env-test
+# 시험용. main이 아닌 곳에서 리뷰용 토큰을 꺼낼 수 없는지 본다. 값은 출력하지 않는다.
+on:
+  push:
+    branches: [test/94-env]
+  pull_request:
+permissions: {}
+jobs:
+  with-environment:
+    runs-on: ubuntu-latest
+    environment:
+      name: ai-review
+      deployment: false
+    steps:
+      - run: if [ -n "$T" ]; then echo "토큰을 읽을 수 있음"; exit 1; else echo "토큰이 비어 있음"; fi
+        env:
+          T: ${{ secrets.CLAUDE_TOKEN_NOOHSSS }}
+  without-environment:
+    runs-on: ubuntu-latest
+    steps:
+      - run: if [ -n "$T" ]; then echo "토큰을 읽을 수 있음"; exit 1; else echo "토큰이 비어 있음"; fi
+        env:
+          T: ${{ secrets.CLAUDE_TOKEN_NOOHSSS }}
