@@ -99,6 +99,26 @@ Windows에서 전부터 쓰던 폴더는 처음 한 번 `web`에서 `npm run for
 2. 브랜치, 커밋, PR, 먼저 합의할 변경은 [AGENTS.md](AGENTS.md)를 따른다. 코딩 에이전트도 같은 파일을 읽는다.
 3. Claude는 저장소 맨 위 폴더에서 연다. `web/` 같은 안쪽 폴더에서 열면 `AGENTS.md`의 규칙을 읽지 않을 수 있다.
 
+## AI 리뷰
+
+PR을 올리거나 새 커밋을 push하면 Claude가 [리뷰 기준](REVIEW.md)으로 읽고, 댓글 하나와 `ai-review` 상태를 남긴다. PR 작성자의 Claude 구독으로 실행한다. Draft와 문서만 바꾼 PR은 리뷰하지 않는다.
+
+**지금은 관찰 기간이라 결과가 병합을 막지 않는다.** PR 10개쯤을 본 뒤 팀이 정하면 P0, P1이 있거나 리뷰를 끝내지 못한 PR의 병합을 막는다.
+
+| 이런 때 | 할 일 |
+|---|---|
+| P0나 P1이 나왔고 맞는 지적이다 | 고쳐서 push한다. 새 커밋을 다시 리뷰한다. |
+| 틀린 지적이다 | 작성자가 아닌 팀원이 PR에 `/ai-review-ok 이유`를 댓글로 남긴다. 리뷰한 그 커밋만 통과한다. |
+| 리뷰를 끝내지 못했다 | 댓글에 적힌 이유를 해결하고, 댓글의 실행 기록에서 Re-run all jobs를 누른다. 구독 한도면 한도가 풀린 뒤에 누른다. |
+| 자동 리뷰 5번을 모두 썼다 | 더 리뷰하려면 실행 기록에서 Re-run all jobs를 누른다. |
+
+처음 한 번 각자 토큰을 등록한다. 토큰은 1년 뒤 만료되므로 그때 다시 등록한다.
+
+1. 내 컴퓨터의 터미널에서 `claude setup-token`을 실행하고 브라우저에서 승인한다. 터미널에 토큰이 나온다.
+2. 저장소 [Settings의 Environments](https://github.com/Operis-Agent/operis/settings/environments)에서 `ai-review`를 열고 Environment secrets에 넣는다. 이름은 `CLAUDE_TOKEN_` 뒤에 GitHub 아이디를 대문자로 쓰고, `-`는 `_`로 바꾼다. 예: `CLAUDE_TOKEN_SERIN_SRK`
+
+토큰은 본인만 등록한다. 팀원에게 보내거나 채팅, AI 대화, Repository secrets에 넣지 않는다.
+
 ## 병합이 멈췄을 때
 
 병합은 [Merge Queue](https://github.com/Operis-Agent/operis/queue/main)를 거친다. 앞의 PR과 합친 결과에서 `check`를 한 번 더 돌리고, 통과한 것만 병합한다. 아래 일은 PR 작성자가 한다.
