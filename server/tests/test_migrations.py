@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import Connection, create_engine, text
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
 from operis.data_access.posong.connection import Scenario
@@ -75,3 +75,122 @@ def test_wrong_discount_is_rejected(migrated: Connection, change: str) -> None:
     migrated.execute(text("alter table experiment.experiment_products disable trigger user"))
     with pytest.raises(IntegrityError, match="experiment_products_discount_"):
         migrated.execute(text("update experiment.experiment_products set " + change))
+
+
+# 조사 하나와 실행 하나를 저장하는 데 필요한 줄. 이미 점검과 대화가 있는 DB에서도 들어가게
+# 점검은 시연에 없는 날짜로 넣고, 그 실험의 조사 업무가 있으면 그 줄을 쓴다.
+_ONE_RUN = """
+with experiment as (select min(experiment_id) as id from experiment.experiments),
+conversation as (
+    insert into experiment.conversations (kind, experiment_id, title)
+    select 'task', id, '자기잠식 조사' from experiment
+    on conflict (experiment_id) do update set title = excluded.title
+    returning conversation_id
+),
+checked as (
+    insert into experiment.daily_checks (experiment_id, target_date, run_at, as_of_at, status)
+    select id, '2000-01-01', '2000-01-02 06:00+09', '2000-01-02 07:00+09', 'watch'
+    from experiment returning check_id
+),
+investigation as (
+    insert into experiment.investigations
+        (kind, experiment_id, check_id, question_text, asked_by, conversation_id, job_id, sentences)
+    select 'investigation', experiment.id, check_id, '검색 쪽을 더 봐 줘', 'marketer',
+        conversation_id, 1, '[]'
+    from experiment, conversation, checked returning investigation_id
+),
+query as (
+    insert into experiment.investigation_queries
+        (investigation_id, seq_no, source, selection_reason, duration_ms)
+    select investigation_id, 1, 'stock', '품절을 본다', 12 from investigation
+),
+hypothesis as (
+    insert into experiment.investigation_hypotheses
+        (investigation_id, hypothesis_code, label, status, unverified_reason,
+         expected, evidence, counter_evidence, confirmed_issues)
+    select investigation_id, 'exposure_drop', '볼 기회 감소', 'unverified', 'missing',
+        'A에서만 유입이 줄었을 것', '{"refs": [], "note": ""}',
+        '{"result": "not_checked", "refs": [], "note": ""}', '[]'
+    from investigation
+),
+run as (
+    insert into experiment.runs (job, as_of, investigation_id, started_at)
+    select 'investigation', '2000-01-02 07:00+09', investigation_id, now()
+    from investigation returning run_id
+),
+call as (
+    insert into experiment.calls
+        (run_id, seq_no, step, task, model, prompt_name, prompt_version,
+         latency_ms, status, request_body)
+    select run_id, 1, 'plan', 'investigation', 'model', 'investigation.plan', 'v1', 900, 'ok', '{}'
+    from run
+)
+insert into experiment.answer_check_failures (run_id, round, check_name, reason)
+select run_id, 1, 'confidential', '대외비' from run
+"""
+
+
+@pytest.fixture
+def one_run(migrated: Connection) -> Connection:
+    migrated.execute(text(_ONE_RUN))
+    return migrated
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize(
+    "change",
+    [
+        "conversations set kind = 'assistant'",
+        "investigations set check_id = null",
+        "investigations set experiment_id = null",
+        "investigations set kind = 'chat_answer', conversation_id = null",
+        "investigations set kind = 'chat_answer', question_text = null",
+        "investigations set sentences = 'null'",
+        "investigation_hypotheses set status = 'kept'",
+        "investigation_hypotheses set unverified_reason = 'unknown'",
+        "investigation_hypotheses set confirmed_issues = '{}'",
+        "runs set result = 'failed'",
+        "runs set ended_at = now()",
+        "runs set job = 'record_draft'",
+    ],
+)
+def test_wrong_investigation_or_run_is_rejected(one_run: Connection, change: str) -> None:
+    with pytest.raises(IntegrityError, match="check constraint"):
+        one_run.execute(text("update experiment." + change))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_run_can_be_closed(one_run: Connection) -> None:
+    one_run.execute(text("update experiment.runs set ended_at = now(), result = 'done'"))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize(
+    "row",
+    [
+        "conversations (kind, experiment_id, title)"
+        " select kind, experiment_id, title from experiment.conversations",
+        # 답 전체가 걸려 문장 번호가 비어 있어도 두 번 들어가지 않는다.
+        "answer_check_failures (run_id, round, check_name, reason)"
+        " select run_id, round, check_name, reason from experiment.answer_check_failures",
+    ],
+)
+def test_same_row_is_rejected(one_run: Connection, row: str) -> None:
+    with pytest.raises(IntegrityError, match="unique constraint"):
+        one_run.execute(text("insert into experiment." + row))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize("table", ["calls", "answer_check_failures"])
+@pytest.mark.parametrize(
+    "change", ["update experiment.{} set run_id = 0", "delete from experiment.{}"]
+)
+def test_append_only_tables_reject_changes(one_run: Connection, table: str, change: str) -> None:
+    with pytest.raises(DBAPIError, match="추가만 할 수 있다"):
+        one_run.execute(text(change.format(table)))
+
+
+@pytest.mark.parametrize("table", ["conversations", "runs", "calls", "answer_check_failures"])
+def test_reader_cannot_read_new_tables(migrated: Connection, table: str) -> None:
+    query = "select has_table_privilege('operis_reader', :table, 'select')"
+    assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is False
