@@ -302,11 +302,34 @@ def test_unknown_own_promotion_is_a_failure_only_for_its_products(
     assert ask(WEEK).status == "ok"
 
 
-def test_fixed_amount_discount_is_a_failure_not_nothing(changed: psycopg.Connection) -> None:
+@pytest.mark.parametrize(
+    ("starts_at", "ends_at"),
+    [("2027-01-22", "2027-02-04"), ("2027-01-10", "2027-01-24")],
+    ids=["기간 안에 시작", "기간 안에 끝남"],
+)
+def test_fixed_amount_discount_is_a_failure_not_nothing(
+    changed: psycopg.Connection, starts_at: str, ends_at: str
+) -> None:
     add_discount(
-        changed, ["PRD-00056"], "2027-01-22 00:00+09", "2027-02-04 00:00+09", 5000, "fixed"
+        changed, ["PRD-00056"], f"{starts_at} 00:00+09", f"{ends_at} 00:00+09", 5000, "fixed"
     )
 
+    assert ask(KNIT).status == "query_failed"
+
+
+@pytest.mark.parametrize("starts_at", ["2027-01-10", "2027-01-28"], ids=["기간 내내", "기간 뒤"])
+def test_fixed_amount_discount_fails_only_when_its_rate_is_needed(
+    changed: psycopg.Connection, starts_at: str
+) -> None:
+    add_discount(
+        changed, ["PRD-00056"], f"{starts_at} 00:00+09", "2027-02-04 00:00+09", 5000, "fixed"
+    )
+
+    result = ask(KNIT)
+    assert (result.status, result.rows) == ("ok", [])
+
+    # 가격이 바뀐 상품은 기준 시각의 할인율도 줘야 한다.
+    set_price(changed, ["PRD-00056"], "2027-01-24 00:00+09", 1000)
     assert ask(KNIT).status == "query_failed"
 
 
@@ -372,7 +395,8 @@ def test_discount_is_planned_only_as_approved(
     def day(n: int) -> datetime:
         return datetime(2027, 1, n, tzinfo=KST)
 
-    changes = discount_changes([Discount(day(first), day(last), bps)], approved, day(21), day(31))
+    discount = Discount(day(first), day(last), bps)
+    changes = discount_changes([discount], {day(first), day(last)}, approved, day(21), day(31))
 
     assert [(c.before, c.after) for c in changes] == [(0, bps), (bps, 0)]
     assert [c.is_planned for c in changes] == planned

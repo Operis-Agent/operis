@@ -93,7 +93,7 @@ class ChangedProduct(NamedTuple):
 class Discount(NamedTuple):
     starts_at: datetime
     ends_at: datetime
-    bps: int
+    bps: int | None  # None이면 금액을 깎는 할인이라 할인율이 없다
 
 
 def changed_products(
@@ -122,19 +122,22 @@ def changed_products(
             price_changes.setdefault(product_id, []).append(change)
 
     discounts: dict[int, list[Discount]] = {}
-    for product_id, starts_at, ends_at, bps in conn.execute(_DISCOUNTS, params).fetchall():
-        # 할인율로 적을 수 없다고 빼면 할인이 없었던 것으로 읽힌다.
-        if bps is None:
-            raise ValueError("정액 할인은 할인율로 나타낼 수 없습니다.")
-        discounts.setdefault(product_id, []).append(Discount(starts_at, ends_at, bps))
+    for product_id, *values in conn.execute(_DISCOUNTS, params).fetchall():
+        discounts.setdefault(product_id, []).append(Discount(*values))
 
     rate_changes: dict[int, list[DiscountChange]] = {}
     for product_id, own in discounts.items():
-        changes = discount_changes(own, approved.get(product_id), promotion_starts, promotion_ends)
-        for change in changes:
-            at = change.changed_at
-            if since <= at < until and at <= now and counted(product_id, at):
-                rate_changes.setdefault(product_id, []).append(change)
+        moments = {
+            at
+            for d in own
+            for at in (d.starts_at, d.ends_at)
+            if since <= at < until and at <= now and counted(product_id, at)
+        }
+        changes = discount_changes(
+            own, moments, approved.get(product_id), promotion_starts, promotion_ends
+        )
+        if changes:
+            rate_changes[product_id] = changes
 
     changed = [*(price_changes.keys() | rate_changes.keys())]
     unit_prices: dict[int, int] = dict(conn.execute(_UNIT_PRICES, [changed]).fetchall())
@@ -152,15 +155,18 @@ def changed_products(
 
 def discount_changes(
     discounts: list[Discount],
+    moments: set[datetime],
     approved: int | None,
     promotion_starts: datetime | None,
     promotion_ends: datetime | None,
 ) -> list[DiscountChange]:
-    """한 상품의 할인율이 바뀐 때. approved는 승인한 할인율이고, 비행사 상품이면 None이다."""
+    """moments 가운데 한 상품의 할인율이 바뀐 때.
+
+    approved는 승인한 할인율이고, 비행사 상품이면 None이다.
+    """
     changes: list[DiscountChange] = []
-    after = 0
-    for at in sorted({at for d in discounts for at in (d.starts_at, d.ends_at)}):
-        before, after = after, _rate_at(discounts, at)
+    for at in sorted(moments):
+        before, after = _rate_at(discounts, at - datetime.resolution), _rate_at(discounts, at)
         if before == after:
             continue
         is_planned = None
@@ -179,4 +185,11 @@ def discount_changes(
 def _rate_at(discounts: list[Discount], at: datetime) -> int:
     """at부터의 할인율."""
     # shortcut: 할인 두 개가 겹치면 큰 쪽이다. 시연 DB에는 겹친 할인이 없어 실제 규칙을 모른다.
-    return max((d.bps for d in discounts if d.starts_at <= at < d.ends_at), default=0)
+    rate = 0
+    for d in discounts:
+        if d.starts_at <= at < d.ends_at:
+            # 할인율로 적을 수 없다고 빼면 할인이 없었던 것으로 읽힌다.
+            if d.bps is None:
+                raise ValueError("정액 할인은 할인율로 나타낼 수 없습니다.")
+            rate = max(rate, d.bps)
+    return rate
