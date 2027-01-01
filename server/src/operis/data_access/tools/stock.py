@@ -57,7 +57,7 @@ def stock(
                     "비워서 다시 조회하세요."
                 )
 
-        rows, guides = pick_stock_rows(products, options, stockouts)
+        rows, guides = pick_stock_rows(products, options, stockouts, size)
         if without := len(chosen) - len(products):
             guides.append(f"고른 상품 가운데 {without}개는 그 사이즈가 없어 뺐습니다.")
         named = {row.row_key for row in rows} | set(conditions.product_codes or [])
@@ -90,7 +90,10 @@ def stock(
 
 
 def pick_stock_rows(
-    products: list[Product], options: list[Option], stockouts: list[Stockout]
+    products: list[Product],
+    options: list[Option],
+    stockouts: list[Stockout],
+    size: str | None = None,
 ) -> tuple[list[ResultRow], list[str]]:
     """품절이 있던 상품, 재고 기록이 없는 상품, 나머지 순서로 고른다.
 
@@ -109,10 +112,12 @@ def pick_stock_rows(
             "품절이 없었다는 뜻이 아닙니다."
         )
     if omitted:
+        # 다른 사이즈는 품절이었을 수 있다.
+        of_size = f"{size} 사이즈의 " if size else ""
         clear = sum(p.id not in sold_out | unknown for p in omitted)
         guides.append(
             f"상품 {len(omitted)}개를 생략했습니다. "
-            f"그 가운데 {clear}개는 이 기간에 품절이 없었습니다."
+            f"그 가운데 {clear}개는 이 기간에 {of_size}품절이 없었습니다."
         )
         if more := _codes(omitted, sold_out):
             guides.append(f"생략한 {more}에는 품절이 있었습니다. 번호로 다시 조회하세요.")

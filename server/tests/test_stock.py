@@ -109,6 +109,15 @@ def test_size_narrows_products_and_stockouts() -> None:
 
 
 @pytest.mark.usefixtures("reader")
+def test_omitted_products_are_clear_only_for_the_asked_size() -> None:
+    # PRD-00163은 M만 품절이라, L로 물으면 생략한 상품에 든다.
+    result = ask(WEEK | {"size_code": "L"}, "wobble", NINE)
+
+    assert "PRD-00163" not in {row.row_key for row in result.rows}
+    assert "95개는 이 기간에 L 사이즈의 품절이 없었습니다" in (result.next_action or "")
+
+
+@pytest.mark.usefixtures("reader")
 def test_today_can_be_asked_before_the_day_is_over() -> None:
     assert ask(KNIT | {"period_to": "2027-01-28"}).status == "ok"
 
