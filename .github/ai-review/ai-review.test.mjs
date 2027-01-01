@@ -58,10 +58,16 @@ test("심각한 것부터 늘어놓고 자료 폴더 이름을 뺀다", () => {
 
 test("빈 결과, 비밀 값, 모르는 등급은 통과시키지 않는다", () => {
   const token = `sk-ant-${"a".repeat(20)}`;
-  for (const raw of ["", encode(reviewed(finding("P3", { title: token }))), encode(reviewed(finding("P9")))]) {
+  const base64 = (result) => Buffer.from(JSON.stringify(result)).toString("base64");
+  for (const raw of ["", base64(reviewed(finding("P3", { title: token }))), base64(reviewed(finding("P9")))]) {
     const result = parseResult(raw);
     assert.equal(judge(result).state, "error");
     assert.ok(!JSON.stringify(result).includes(token));
+  }
+  // 넘기는 값은 공개 실행 기록에 찍히므로 바꾸기 전에도 확인한다.
+  for (const result of [reviewed(finding("P3", { title: token })), { kind: "error", reason: token }]) {
+    assert.ok(!Buffer.from(encode(result), "base64").toString().includes(token));
+    assert.equal(judge(parseResult(encode(result))).state, "error");
   }
   assert.ok(hasSecret(`ghp_${"a".repeat(36)}`));
   assert.ok(!hasSecret("토큰은 sk-ant-로 시작한다"));

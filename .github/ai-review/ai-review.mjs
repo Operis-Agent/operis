@@ -93,15 +93,21 @@ export function judge(result) {
   return { state: blocked ? "failure" : "success", description: count(result.findings) };
 }
 
+const LEAKED = { kind: "error", reason: "결과에 비밀 값처럼 보이는 글자가 있어 올리지 않았습니다.", called: true };
+
 // GitHub는 "계정:비밀번호@주소" 같은 모양이 든 출력을 통째로 버린다. 그런 노출을 지적한 결과가 사라지지 않게 바꿔 넘긴다.
-export const encode = (result) => Buffer.from(JSON.stringify(result)).toString("base64");
+// 바꾼 글자는 공개 실행 기록에 찍히고 GitHub가 그 안의 토큰을 가리지 못하므로, 바꾸기 전에 확인한다.
+export function encode(result) {
+  const json = JSON.stringify(result);
+  return Buffer.from(hasSecret(json) ? JSON.stringify(LEAKED) : json).toString("base64");
+}
 
 // 게시 job은 앞 job의 결과를 믿지 않고 모양과 비밀 값을 다시 확인한다.
 export function parseResult(raw) {
   const error = (reason) => ({ kind: "error", reason, called: true });
   if (!raw) return error("리뷰가 끝나기 전에 멈췄습니다.");
   const json = Buffer.from(raw, "base64").toString();
-  if (hasSecret(json)) return error("결과에 비밀 값처럼 보이는 글자가 있어 올리지 않았습니다.");
+  if (hasSecret(json)) return LEAKED;
   const result = JSON.parse(json);
   if (result.kind !== "reviewed") return result;
   const valid =
@@ -281,7 +287,7 @@ function review() {
     }
     reason = clean(out.result || out.subtype || error?.message || stderr || "이유를 알 수 없음", 300);
   }
-  return fail(`Claude가 리뷰를 끝내지 못했습니다: ${hasSecret(reason) ? "비밀 값이 섞여 가림" : reason}`);
+  return fail(`Claude가 리뷰를 끝내지 못했습니다: ${reason}`);
 }
 
 function publish() {
