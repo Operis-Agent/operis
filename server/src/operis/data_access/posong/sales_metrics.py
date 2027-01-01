@@ -122,8 +122,7 @@ def sales_metrics(conn: psycopg.Connection, experiment_id: int, day: date) -> Sa
             a, b = sums.get((metric, "A"), empty), sums.get((metric, "B"), empty)
             n_a, n_b = a.n, b.n
             result = compare(a, b)
-            # 볼 날이 모두 빠졌으면 0원이 아니라 모르는 값이다.
-            if dates and result is not None:
+            if result is not None:
                 comparisons[metric, scope] = result
 
     excluded = [d.day for d in days if not d.counted]

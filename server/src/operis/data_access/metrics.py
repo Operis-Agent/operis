@@ -60,4 +60,4 @@ def compare(a: GroupSums, b: GroupSums) -> Comparison | None:
 
 
 def _variance(group: GroupSums, mean: Fraction) -> Fraction:
-    return (Fraction(group.s2) - group.n * mean**2) / (group.n - 1)
+    return (Fraction(group.s2) - group.n * mean**2) / group.n
