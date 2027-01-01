@@ -164,6 +164,8 @@ def _why_not_comparable(record: PastRecord, event: CurrentEvent) -> str | None:
         return "기록에 단위가 없어 같은 지표인지 알 수 없다."
     if unit != _UNIT:
         return "그때와 이번의 지표가 뜻이 다르다."
+    if not event.has_started:
+        return "이번 행사가 아직 시작하지 않아 견줄 결과가 없다."
     if not event.is_over:
         return "이번 행사가 진행 중이라 기간이 다르다."
     past = (record.period_end - record.period_start).days + 1

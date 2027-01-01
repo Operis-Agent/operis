@@ -21,6 +21,7 @@ EVENT = CurrentEvent(
     discount_bps=1500,
     period_start=date(2027, 1, 21),
     period_end=date(2027, 2, 3),
+    has_started=True,
     is_over=True,
     categories=["니트", "니트·가디건"],
 )
@@ -109,6 +110,22 @@ def test_records_that_must_not_be_found(
     add_record(changed, **changes)
 
     assert "REC-TEST" not in {case.record_code for case in ask()}
+
+
+@pytest.mark.usefixtures("reader")
+@pytest.mark.parametrize(
+    ("as_of", "reason"),
+    [
+        (
+            datetime(2027, 1, 20, 23, 59, tzinfo=KST),
+            "이번 행사가 아직 시작하지 않아 견줄 결과가 없다.",
+        ),
+        (datetime(2027, 1, 21, tzinfo=KST), "이번 행사가 진행 중이라 기간이 다르다."),
+    ],
+    ids=["승인하고 시작 전", "시작한 때"],
+)
+def test_event_that_has_not_started_is_not_called_ongoing(as_of: datetime, reason: str) -> None:
+    assert {metric.reason for case in ask(as_of) for metric in case.metrics} == {reason}
 
 
 @pytest.mark.usefixtures("reader")

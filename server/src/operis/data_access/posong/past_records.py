@@ -25,6 +25,7 @@ _CURRENT_EVENT = """
 select s.name as slot_location, v.discount_bps,
        (v.starts_at at time zone 'Asia/Seoul')::date as period_start,
        ((v.ends_at - interval '1 microsecond') at time zone 'Asia/Seoul')::date as period_end,
+       v.starts_at <= experiment.clock() as has_started,
        -- 마지막 날은 다음 날 오전 6시에 마감한다(experiment_days.py).
        experiment.clock() >= (
            ((v.ends_at - interval '1 microsecond') at time zone 'Asia/Seoul')::date
@@ -64,6 +65,7 @@ class CurrentEvent(NamedTuple):
     discount_bps: int | None
     period_start: date
     period_end: date
+    has_started: bool
     is_over: bool  # 마지막 날까지 마감했다
     categories: list[str]  # 행사 상품의 분류 이름
 
