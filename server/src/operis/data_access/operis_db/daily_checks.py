@@ -1,15 +1,14 @@
-"""매일 점검을 읽고 저장한다. 설계는 docs/data-dashboard/daily-check.md 5, 6절."""
+"""매일 점검의 테이블과 점검할 날. 설계는 docs/data-dashboard/daily-check.md 5, 6절."""
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
-from typing import Any
 
 import psycopg
+from sqlalchemy import ARRAY, Date, ForeignKey, select
+from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
-from operis.data_access.metrics import Comparison
+from operis.data_access.operis_db.orm import Base
 from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS
-from operis.data_access.posong.sales_metrics import Metric, Scope
 
 # 점검은 다음 날 오전 7시의 값으로 한다. 늦게 돌려도 제때 돌렸을 때와 같아야 한다.
 # 바뀐 날은 점검할 날이 아니라 지금까지의 기록으로 본다. 늦게 적은 변경도 멈추게 하려는 것이다.
@@ -32,36 +31,44 @@ order by d.day
 """
 )
 
-_LAST_STREAK = """
-select c.streak_days, c.signal_started_on,
-       exists (
-           select from experiment.daily_checks s
-           where s.experiment_id = c.experiment_id
-             and s.signal_started_on = c.signal_started_on
-             and s.alert_sent
-       )
-from experiment.daily_checks c
-where c.experiment_id = %s
-order by c.target_date desc
-limit 1
-"""
 
-_INSERT_CHECK = """
-insert into experiment.daily_checks
-    (experiment_id, target_date, run_at, as_of_at, status, overall_decline, issue_reason,
-     n_a, n_b, streak_days, signal_started_on, alert_sent, excluded_dates)
-values
-    (%(experiment_id)s, %(target_date)s, %(run_at)s, %(as_of_at)s, %(status)s,
-     %(overall_decline)s, %(issue_reason)s, %(n_a)s, %(n_b)s, %(streak_days)s,
-     %(signal_started_on)s, %(alert_sent)s, %(excluded_dates)s)
-returning check_id
-"""
+class DailyCheck(Base):
+    """실험의 하루 점검. 저장한 뒤에는 DB가 고치거나 지우지 못하게 막는다."""
 
-_INSERT_METRIC = """
-insert into experiment.daily_check_metrics
-    (check_id, metric, scope, a_value, b_value, diff, ci_low, ci_high, p_value)
-values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-"""
+    __tablename__ = "daily_checks"
+
+    check_id: Mapped[int] = mapped_column(primary_key=True)
+    experiment_id: Mapped[int]
+    target_date: Mapped[date]
+    run_at: Mapped[datetime]
+    as_of_at: Mapped[datetime]
+    status: Mapped[str]
+    overall_decline: Mapped[bool | None]
+    issue_reason: Mapped[str | None]
+    n_a: Mapped[int | None]
+    n_b: Mapped[int | None]
+    streak_days: Mapped[int]
+    signal_started_on: Mapped[date | None]
+    alert_sent: Mapped[bool]
+    excluded_dates: Mapped[list[date]] = mapped_column(ARRAY(Date))
+
+    metrics: Mapped[list["DailyCheckMetric"]] = relationship()
+
+
+class DailyCheckMetric(Base):
+    """점검 하나의 지표 하나. 구간을 계산할 수 없으면 ci_low, ci_high, p_value가 None이다."""
+
+    __tablename__ = "daily_check_metrics"
+
+    check_id: Mapped[int] = mapped_column(ForeignKey(DailyCheck.check_id), primary_key=True)
+    metric: Mapped[str] = mapped_column(primary_key=True)
+    scope: Mapped[str] = mapped_column(primary_key=True)
+    a_value: Mapped[float]
+    b_value: Mapped[float]
+    diff: Mapped[float]
+    ci_low: Mapped[float | None]
+    ci_high: Mapped[float | None]
+    p_value: Mapped[float | None]
 
 
 @dataclass(frozen=True)
@@ -88,35 +95,13 @@ def days_to_check(conn: psycopg.Connection, experiment_id: int) -> list[tuple[da
     return conn.execute(_DAYS_TO_CHECK, {"experiment_id": experiment_id}).fetchall()
 
 
-def last_streak(conn: psycopg.Connection, experiment_id: int) -> tuple[int, date | None, bool]:
+def last_streak(session: Session, experiment_id: int) -> tuple[int, date | None, bool]:
     """마지막 점검의 이어진 날수, 신호가 시작된 날, 그 신호로 이미 알렸는지."""
-    return conn.execute(_LAST_STREAK, [experiment_id]).fetchone() or (0, None, False)
-
-
-def save_check(
-    conn: psycopg.Connection,
-    check: Mapping[str, Any],
-    comparisons: Mapping[tuple[Metric, Scope], Comparison],
-) -> int:
-    """점검 한 줄과 지표를 함께 저장한다. 하나라도 실패하면 아무것도 남지 않는다."""
-    with conn.transaction(), conn.cursor() as cur:
-        row = cur.execute(_INSERT_CHECK, check).fetchone()
-        assert row is not None
-        cur.executemany(
-            _INSERT_METRIC,
-            [
-                (
-                    row[0],
-                    metric,
-                    scope,
-                    c.a_value,
-                    c.b_value,
-                    c.diff,
-                    c.ci_low,
-                    c.ci_high,
-                    c.p_value,
-                )
-                for (metric, scope), c in comparisons.items()
-            ],
-        )
-        return row[0]
+    checks = select(DailyCheck).where(DailyCheck.experiment_id == experiment_id)
+    last = session.scalars(checks.order_by(DailyCheck.target_date.desc()).limit(1)).first()
+    if last is None:
+        return 0, None, False
+    alerted = checks.where(
+        DailyCheck.signal_started_on == last.signal_started_on, DailyCheck.alert_sent
+    )
+    return last.streak_days, last.signal_started_on, session.scalars(alerted).first() is not None

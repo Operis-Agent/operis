@@ -7,9 +7,11 @@ from typing import Any
 
 import psycopg
 import pytest
+from sqlalchemy import Connection, create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
-from operis.data_access.operis_db import daily_checks
-from operis.data_access.operis_db.connection import write_operis
+from operis.data_access.operis_db.orm import session_on
 from operis.data_access.posong.connection import Scenario, set_as_of
 from operis.worker import daily_check
 from operis.worker.daily_check import SavedCheck
@@ -30,9 +32,32 @@ def at(day: int, hour: int = 7) -> datetime:
 
 
 @pytest.fixture
-def run(conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> Run:
+def connection(db_url: str, request: pytest.FixtureRequest) -> Iterator[Connection]:
+    """쓸 수 있는 연결. 안에서 commit해도 끝나면 모두 되돌린다."""
+    name = f"posong_demo_{getattr(request, 'param', 'offset')}"
+    engine = create_engine(
+        "postgresql+psycopg://",
+        creator=lambda: psycopg.connect(db_url, dbname=name),
+        poolclass=NullPool,
+    )
+    with engine.connect() as connection:
+        # 먼저 시작해 두지 않으면 세션의 commit이 DB에 정말로 저장된다.
+        outer = connection.begin()
+        yield connection
+        outer.rollback()
+
+
+@pytest.fixture
+def conn(connection: Connection) -> psycopg.Connection:
+    """점검과 같은 트랜잭션을 쓰는 psycopg 연결."""
+    driver = connection.connection.driver_connection
+    assert isinstance(driver, psycopg.Connection)
+    return driver
+
+
+@pytest.fixture
+def run(connection: Connection, conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> Run:
     """점검이 되돌릴 연결 하나로 읽고 쓰게 한다. 읽을 때는 읽기 전용 계정의 권한만 쓴다."""
-    conn.execute("delete from experiment.demo_clock")
     # 점검을 이미 저장해 본 DB에서도 처음부터 점검하게 비운다. 지우기를 막는 트리거를 잠시 끈다.
     conn.execute("set local session_replication_role = replica")
     conn.execute("delete from experiment.daily_check_metrics")
@@ -46,12 +71,11 @@ def run(conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> Run:
             conn.execute("set local role operis_reader")
             yield conn
 
-    @contextmanager
-    def write(_: Scenario) -> Iterator[psycopg.Connection]:
-        yield conn
+    def write(_: Scenario, as_of: datetime | None) -> Session:
+        return session_on(connection, as_of)
 
     monkeypatch.setattr(daily_check, "read_posong", read)
-    monkeypatch.setattr(daily_check, "write_operis", write)
+    monkeypatch.setattr(daily_check, "operis_session", write)
     return lambda now: daily_check.run_daily_checks("offset", now)
 
 
@@ -75,14 +99,14 @@ ALL_DAYS = range(21, 35)
 
 
 @pytest.mark.parametrize(
-    ("conn", "signals", "alert_sent", "issues"),
+    ("connection", "signals", "alert_sent", "issues"),
     [
         ("offset", {21, 23, 25, 26, 27, 28, 29, 31, 32, 34}, [27], []),
         ("wobble", {26}, [], []),
         ("gap", None, None, [26]),
         ("growth", None, [], []),
     ],
-    indirect=["conn"],
+    indirect=["connection"],
 )
 def test_documented_days(
     conn: psycopg.Connection,
@@ -122,7 +146,7 @@ def test_saves_what_was_judged(conn: psycopg.Connection, run: Run) -> None:
     assert next(r for r in saved if r[:2] == ("nonpromo", "cumulative"))[2] == -2306
 
 
-@pytest.mark.parametrize("conn", ["gap"], indirect=True)
+@pytest.mark.parametrize("connection", ["gap"], indirect=True)
 def test_missing_orders_are_an_issue_and_leave_later_sums(
     conn: psycopg.Connection, run: Run
 ) -> None:
@@ -162,17 +186,16 @@ def test_catching_up_gives_the_same_checks(conn: psycopg.Connection, run: Run) -
     assert rows(conn, "run_at") == [(at(22),), *[(at(29),)] * 7]
 
 
-def test_failed_save_leaves_nothing_and_stops_there(
-    conn: psycopg.Connection, run: Run, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    good = daily_checks._INSERT_METRIC  # pyright: ignore[reportPrivateUsage]
+def test_failed_save_leaves_nothing_and_stops_there(conn: psycopg.Connection, run: Run) -> None:
     run(at(22))
-    monkeypatch.setattr(daily_checks, "_INSERT_METRIC", good.replace("values (%s", "values (-%s"))
+    conn.execute(
+        "alter table experiment.daily_check_metrics add constraint broken check (false) not valid"
+    )
     with pytest.raises(ExceptionGroup, match="끝내지 못했습니다"):
         run(at(25))
     assert rows(conn, "target_date") == [(jan(21),)]
 
-    monkeypatch.setattr(daily_checks, "_INSERT_METRIC", good)
+    conn.execute("alter table experiment.daily_check_metrics drop constraint broken")
     run(at(25))
     assert rows(conn, "target_date") == [(jan(d),) for d in range(21, 25)]
 
@@ -193,22 +216,6 @@ def test_price_fix_does_not_stop_checks(conn: psycopg.Connection, run: Run) -> N
     assert run(at(28))[-1].target_date == jan(27)
 
 
-@pytest.mark.parametrize("conn", ["pre"], indirect=True)
+@pytest.mark.parametrize("connection", ["pre"], indirect=True)
 def test_nothing_to_check_before_approval(run: Run) -> None:
     assert run(LAST_CHECK) == []
-
-
-@pytest.mark.usefixtures("db_url")
-def test_real_connection_writes_to_the_named_scenario(
-    db_url: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setenv("APP_DB_URL", db_url)
-    with write_operis("gap") as conn:
-        row = conn.execute("select current_database()").fetchone()
-        assert row == ("posong_demo_gap",) and conn.autocommit
-
-
-def test_unknown_scenario_is_refused_before_connecting() -> None:
-    with pytest.raises(ValueError, match="없는 시연 상황"):
-        with write_operis("prod"):  # type: ignore[arg-type]
-            pass
