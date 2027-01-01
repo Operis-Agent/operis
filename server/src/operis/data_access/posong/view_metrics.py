@@ -53,13 +53,13 @@ def view_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDa
     """실험 기간의 날마다 행동 기록이 빠진 시간. 승인된 실험이 아니면 빈 목록이다."""
     days: list[ExperimentDay] = []
     rows = conn.execute(_COVERAGE, {"experiment_id": experiment_id}).fetchall()
-    for (day, closed, known, *gap_a), (_, _, _, *gap_b) in batched(rows, 2, strict=True):
+    for (day, closed, known_a, *gap_a), (_, _, known_b, *gap_b) in batched(rows, 2, strict=True):
         # 두 그룹이 똑같이 빠졌으면 남은 기록을 넣는다. 다르면 빠진 쪽만 덜 본 것처럼 보인다.
         same = gap_a == gap_b
         gaps = [Gap(from_=gap_a[0], to=gap_a[1], arm="both" if same else "A")] if gap_a[0] else []
         if gap_b[0] and not same:
             gaps.append(Gap(from_=gap_b[0], to=gap_b[1], arm="B"))
-        days.append(ExperimentDay(day, closed, same and known, gaps))
+        days.append(ExperimentDay(day, closed, same and known_a and known_b, gaps))
     return days
 
 

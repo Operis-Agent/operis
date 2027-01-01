@@ -154,6 +154,22 @@ def test_one_row_for_each_group_changes_nothing(changed: psycopg.Connection) -> 
     assert ask(WEEK) == before
 
 
+def test_day_is_left_out_when_one_group_is_unchecked(changed: psycopg.Connection) -> None:
+    # A는 하루가 모두 빠졌고 B는 확인한 기록이 없다. 빠진 시간은 같아 보여도 B의 조회가 남아 있다.
+    split_coverage_by_arm(changed)
+    day = " where stream = 'event' and coverage_date = '2027-01-27' and arm_code = "
+    changed.execute(
+        "update experiment.collection_day_coverage set status = 'missing',"
+        " gap_from = '2027-01-27 00:00+09', gap_to = '2027-01-28 00:00+09'" + day + "'A'"
+    )
+    changed.execute("delete from experiment.collection_day_coverage" + day + "'B'")
+    one_side = ask(BANNER)
+
+    changed.execute("delete from experiment.collection_day_coverage" + day + "'A'")
+
+    assert one_side == ask(BANNER)
+
+
 def split_coverage_by_arm(conn: psycopg.Connection) -> None:
     """수집 기록을 그룹마다 한 줄로 나눈다(docs/infra-api/operis-database.md 3-1절)."""
     conn.execute("""
