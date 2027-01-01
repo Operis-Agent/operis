@@ -9,6 +9,7 @@ grant usage on schema catalog, experiment, marketing to operis_reader;
 grant select on
     catalog.categories,
     catalog.products,
+    catalog.sku_prices,
     catalog.skus,
     experiment.approved_versions,
     experiment.asof_inventories,
@@ -28,3 +29,7 @@ grant select on
     marketing.promotion_status_periods,
     marketing.promotions
 to operis_reader;
+
+-- 할인 표에는 브랜드 분담률이 함께 있어 도구가 읽는 칸만 연다.
+grant select (promotion_product_id, valid_from, valid_to, discount_type, discount_value)
+on marketing.promotion_terms to operis_reader;
