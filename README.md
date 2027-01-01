@@ -97,6 +97,21 @@ Windows에서 전부터 쓰던 폴더는 처음 한 번 `web`에서 `npm run for
 
 1. [설계 문서 안내](docs/README.md)에서 맡은 폴더를 확인한다.
 2. 브랜치, 커밋, PR, 먼저 합의할 변경은 [AGENTS.md](AGENTS.md)를 따른다. 코딩 에이전트도 같은 파일을 읽는다.
+3. Claude는 저장소 맨 위 폴더에서 연다. `web/` 같은 안쪽 폴더에서 열면 `AGENTS.md`의 규칙을 읽지 않을 수 있다.
+
+## 병합이 멈췄을 때
+
+병합은 [Merge Queue](https://github.com/Operis-Agent/operis/queue/main)를 거친다. 앞의 PR과 합친 결과에서 `check`를 한 번 더 돌리고, 통과한 것만 병합한다. 아래 일은 PR 작성자가 한다.
+
+| 이런 때 | 할 일 |
+|---|---|
+| `main`과 충돌한다 | 내 브랜치에서 `git merge origin/main`으로 받아 고치고 push한다. |
+| Merge Queue에서 빠졌다 | [Actions](https://github.com/Operis-Agent/operis/actions/workflows/check.yml)에서 실패한 `check`를 본다. `main`을 받아 고치고 push한 뒤 병합을 다시 예약한다. |
+| 코드와 관계없이 `check`가 실패했다 | 실패한 실행을 다시 돌린다(Re-run failed jobs). |
+| `check`가 시작하지 않거나 병합이 움직이지 않는다 | [GitHub 상태](https://www.githubstatus.com)를 본다. 장애면 기다리고, 끝나면 병합을 다시 예약한다. |
+| `main`의 `check`가 실패했다 | 팀에 알리고 다른 병합을 멈춘다. 원인이 된 PR의 Revert 버튼으로 되돌리는 PR을 올려 먼저 병합하고, 그다음 고친다. |
+
+급해도 보호 규칙이나 필수 검사를 끄지 않는다. 규칙이 잘못돼 아무도 병합할 수 없으면 네 명이 합의한 뒤 관리자가 바꾸고, 바꾼 값을 [#92](https://github.com/Operis-Agent/operis/issues/92)에 적는다.
 
 ## 배포
 
