@@ -9,6 +9,7 @@ grant usage on schema catalog, experiment, marketing to operis_reader;
 grant select on
     catalog.categories,
     catalog.products,
+    catalog.sku_prices,
     catalog.skus,
     experiment.approved_versions,
     experiment.asof_inventories,
@@ -25,5 +26,6 @@ grant select on
     experiment.promotion_records,
     marketing.promotion_products,
     marketing.promotion_status_periods,
+    marketing.promotion_terms,
     marketing.promotions
 to operis_reader;

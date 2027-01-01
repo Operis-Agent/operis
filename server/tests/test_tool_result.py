@@ -10,6 +10,9 @@ from operis.contracts.tool_result import Diff, Gap, ProductConditions, ResultRow
 from operis.contracts.tool_result_fakes import (
     OTHER_PROMOTIONS_BOOTS,
     OTHER_PROMOTIONS_NONE,
+    PRICE_CHANGES_NONE,
+    PRICE_CHANGES_PLANNED,
+    PRICE_CHANGES_RAISED,
     PRODUCT_SALES_COMPARISON,
     PRODUCT_SALES_NON_PROMO,
     PRODUCT_VIEWS_HOME_BANNER,
@@ -34,14 +37,20 @@ def check_tool_result(result: ToolResult) -> None:
             assert (row.verdict == "increased") == (row.diff.ci_low > 0)
 
 
+def check_conditions(result: ToolResult) -> ProductConditions:
+    """상품과 날짜로 좁히는 도구의 정상 결과에 적힌 조건이 지킬 것."""
+    conditions = ProductConditions.model_validate(result.conditions)
+    assert conditions.model_dump(mode="json") == result.conditions
+    assert set(conditions.product_codes or []) <= set(result.product_names or {})
+    return conditions
+
+
 def check_compared_products(result: ToolResult) -> None:
     """상품별 결제액과 상세 조회의 정상 결과가 더 지킬 것. 진짜 도구의 결과도 이것으로 본다."""
     check_tool_result(result)
     assert result.shared_by_both is False
 
-    conditions = ProductConditions.model_validate(result.conditions)
-    assert conditions.model_dump(mode="json") == result.conditions
-    assert set(conditions.product_codes or []) <= set(result.product_names or {})
+    conditions = check_conditions(result)
 
     products = [row for row in result.rows if row.row_key.startswith("PRD-")]
     assert conditions.product_count is not None and len(products) <= 10
@@ -70,9 +79,7 @@ def check_stock(result: ToolResult) -> None:
     check_tool_result(result)
     assert result.shared_by_both is True and result.gaps is None
 
-    conditions = ProductConditions.model_validate(result.conditions)
-    assert conditions.model_dump(mode="json") == result.conditions
-    assert set(conditions.product_codes or []) <= set(result.product_names or {})
+    conditions = check_conditions(result)
     assert conditions.product_count is not None and len(result.rows) <= 10
     if omitted := conditions.product_count - len(result.rows):
         assert f"{omitted}개를 생략" in (result.next_action or "")
@@ -107,9 +114,7 @@ def check_other_promotions(result: ToolResult) -> None:
     check_tool_result(result)
     assert result.shared_by_both is True and result.gaps is None
 
-    conditions = ProductConditions.model_validate(result.conditions)
-    assert conditions.model_dump(mode="json") == result.conditions
-    assert set(conditions.product_codes or []) <= set(result.product_names or {})
+    conditions = check_conditions(result)
     assert conditions.product_count is not None
     if not result.rows:
         assert f"{conditions.product_count}개는" in (result.next_action or "")
@@ -131,6 +136,54 @@ def check_other_promotions(result: ToolResult) -> None:
 )
 def test_other_promotions_fakes_follow_contract(result: ToolResult) -> None:
     check_other_promotions(result)
+
+
+def check_price_changes(result: ToolResult) -> None:
+    """가격 변경의 정상 결과가 더 지킬 것. 진짜 도구의 결과도 이것으로 본다."""
+    check_tool_result(result)
+    assert result.shared_by_both is True and result.gaps is None
+
+    conditions = check_conditions(result)
+    assert conditions.product_count is not None and len(result.rows) <= 10
+    if not result.rows:
+        assert f"{conditions.product_count}개는" in (result.next_action or "")
+
+    for row in result.rows:
+        assert (row.unit, row.diff, row.verdict) == (None, None, None)
+        assert row.values is not None
+        prices, discounts = row.values["unit_price_changes"], row.values["discount_changes"]
+        assert set(row.values) == {
+            "unit_price",
+            "discount_rate",
+            "unit_price_changes",
+            "discount_changes",
+        }
+        assert isinstance(prices, list) and isinstance(discounts, list)
+        assert prices or discounts
+        for change in [*prices, *discounts]:
+            assert isinstance(change, dict) and change["before"] != change["after"]
+            changed_at = datetime.fromisoformat(str(change["changed_at"]))
+            assert str(change["changed_at"]).endswith("+09:00")
+            assert conditions.period_from <= changed_at.date() <= conditions.period_to
+            assert result.as_of is not None and changed_at <= result.as_of
+        for change in prices:
+            assert isinstance(change, dict)
+            assert set(change) == {"changed_at", "before", "after", "options"}
+            assert isinstance(change["options"], list) and change["options"]
+            for option in change["options"]:
+                assert isinstance(option, dict) and set(option) == {"color_code", "size_code"}
+        for change in discounts:
+            assert isinstance(change, dict)
+            assert set(change) == {"changed_at", "before", "after", "is_planned"}
+
+
+@pytest.mark.parametrize(
+    "result",
+    [PRICE_CHANGES_NONE, PRICE_CHANGES_PLANNED, PRICE_CHANGES_RAISED],
+    ids=["없음", "정해진 할인", "가격 인상"],
+)
+def test_price_changes_fakes_follow_contract(result: ToolResult) -> None:
+    check_price_changes(result)
 
 
 @pytest.mark.parametrize(
