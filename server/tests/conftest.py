@@ -55,10 +55,11 @@ def split_coverage_by_arm(conn: psycopg.Connection) -> None:
 
     변경 파일(0004)을 이미 적용한 DB는 나뉘어 있어 그대로 둔다.
     """
-    if conn.execute(
+    has_arm = conn.execute(
         "select from information_schema.columns where table_schema = 'experiment'"
         " and table_name = 'collection_day_coverage' and column_name = 'arm_code'"
-    ).fetchone():
+    ).fetchone()
+    if has_arm is not None:
         return
     conn.execute("""
         alter table experiment.collection_day_coverage
