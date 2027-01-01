@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 
 from operis.data_access.operis_db.orm import session_on
 from operis.data_access.posong.connection import Scenario, set_as_of
+from operis.data_access.posong.sales_metrics import SalesMetrics
 from operis.worker import daily_check
 from operis.worker.daily_check import SavedCheck
 
@@ -76,7 +77,7 @@ def run(connection: Connection, conn: psycopg.Connection, monkeypatch: pytest.Mo
 
     monkeypatch.setattr(daily_check, "read_posong", read)
     monkeypatch.setattr(daily_check, "operis_session", write)
-    return lambda now: daily_check.run_daily_checks("offset", now)
+    return lambda now: list(daily_check.run_daily_checks("offset", now))
 
 
 def rows(conn: psycopg.Connection, columns: str) -> list[Any]:
@@ -165,6 +166,38 @@ def test_missing_assignments_are_named(conn: psycopg.Connection, run: Run) -> No
     check = run(at(22))[0]
 
     assert check.result.issue_reason == "1월 21일의 배정 기록이 빠졌습니다."
+
+
+@pytest.mark.parametrize("connection", ["gap"], indirect=True)
+def test_orders_and_assignments_missing_together_are_both_named(
+    conn: psycopg.Connection, run: Run
+) -> None:
+    conn.execute(
+        "update experiment.collection_day_coverage set status = 'missing'"
+        " where stream = 'assignment' and coverage_date = '2027-01-26'"
+    )
+    check = run(at(27))[-1]
+
+    assert check.result.issue_reason == "1월 26일의 주문과 배정 기록이 빠졌습니다."
+
+
+def test_hands_over_saved_checks_before_a_later_day_fails(
+    run: Run, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good = daily_check.sales_metrics
+
+    def broken(conn: psycopg.Connection, experiment_id: int, day: date) -> SalesMetrics:
+        if day == jan(23):
+            raise psycopg.OperationalError
+        return good(conn, experiment_id, day)
+
+    monkeypatch.setattr(daily_check, "sales_metrics", broken)
+    seen: list[date] = []
+    with pytest.raises(ExceptionGroup):
+        for check in daily_check.run_daily_checks("offset", at(25)):
+            seen.append(check.target_date)
+
+    assert seen == [jan(21), jan(22)]
 
 
 def test_checks_only_days_past_seven_next_morning(run: Run) -> None:

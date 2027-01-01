@@ -5,6 +5,7 @@
 """
 
 import sys
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
@@ -21,7 +22,7 @@ from operis.data_access.operis_db.daily_checks import (
 )
 from operis.data_access.operis_db.orm import operis_session
 from operis.data_access.posong.connection import Scenario, read_posong
-from operis.data_access.posong.sales_metrics import SalesMetrics, orders_closed, sales_metrics
+from operis.data_access.posong.sales_metrics import SalesMetrics, missing_records, sales_metrics
 from operis.rules.daily_check import (
     CheckResult,
     CheckRule,
@@ -40,13 +41,14 @@ class SavedCheck:
     result: CheckResult
 
 
-def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> list[SavedCheck]:
-    """밀린 날까지 모두 점검해 저장한다. now가 없으면 DB의 시연 시계를 쓴다.
+def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> Iterator[SavedCheck]:
+    """밀린 날까지 점검해 하루를 저장할 때마다 내준다. now가 없으면 DB의 시연 시계를 쓴다.
+
+    끝까지 꺼내야 모두 점검한다. 뒤의 날이 실패해도 앞서 저장한 점검은 이미 받은 것이다.
 
     한 날이 실패하면 그 실험은 거기서 멈춘다. 앞 날이 빠지면 이어진 날수가 틀리기 때문이다.
     다른 실험은 계속하고, 실패는 끝에서 모아 알린다.
     """
-    saved: list[SavedCheck] = []
     errors: list[Exception] = []
     with operis_session(scenario, now) as session:
         with session.begin():
@@ -62,13 +64,12 @@ def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> list[Sa
         for rule, days in todo:
             try:
                 for day, as_of in days:
-                    saved.append(_check_day(session, scenario, rule, day, as_of, run_at))
+                    yield _check_day(session, scenario, rule, day, as_of, run_at)
             except Exception as error:
                 error.add_note(f"{scenario}의 실험 {rule.experiment_id} 점검이 멈춤")
                 errors.append(error)
     if errors:
         raise ExceptionGroup("매일 점검을 끝내지 못했습니다.", errors)
-    return saved
 
 
 def _check_day(
@@ -82,9 +83,8 @@ def _check_day(
     experiment_id = approved.experiment_id
     with read_posong(scenario, as_of) as reader:
         metrics = sales_metrics(reader, experiment_id, day)
-        missing: MissingRecord | None = None
-        if day in metrics.excluded_dates:
-            missing = "assignments" if orders_closed(reader, day) else "orders"
+        excluded = day in metrics.excluded_dates
+        missing = missing_records(reader, experiment_id, day) if excluded else []
 
     rule = CheckRule(
         approved.allocation_a_bps, approved.ratio_p_threshold, approved.alert_streak_days
@@ -112,7 +112,7 @@ def _check_day(
         return SavedCheck(check.check_id, experiment_id, day, result)
 
 
-def _facts(day: date, missing: MissingRecord | None, metrics: SalesMetrics) -> DayFacts:
+def _facts(day: date, missing: list[MissingRecord], metrics: SalesMetrics) -> DayFacts:
     found = metrics.comparisons
     promo, nonpromo = found.get(("promo", "day")), found.get(("nonpromo", "day"))
     stacked_nonpromo = found.get(("nonpromo", "cumulative"))

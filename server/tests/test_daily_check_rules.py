@@ -12,7 +12,7 @@ FIRST_DAY = date(2027, 1, 21)
 
 QUIET = DayFacts(
     day=FIRST_DAY,
-    missing=None,
+    missing=[],
     n_a=1000,
     n_b=1000,
     promo_diff=100.0,
@@ -22,7 +22,7 @@ QUIET = DayFacts(
 )
 SIGNAL = replace(QUIET, nonpromo_diff=-1.0)
 CLEAR = replace(SIGNAL, nonpromo_verdict="decreased")
-MISSING = replace(QUIET, missing="orders", promo_diff=None, nonpromo_diff=None)
+MISSING = replace(QUIET, missing=["orders"], promo_diff=None, nonpromo_diff=None)
 
 
 def run(*days: DayFacts) -> list[CheckResult]:
@@ -122,7 +122,7 @@ def test_allocation_ratio_follows_the_approved_split() -> None:
 
 
 def test_issue_reason_names_everything_wrong() -> None:
-    both = run(replace(MISSING, missing="assignments", n_a=6000, n_b=4000))[0]
+    both = run(replace(MISSING, missing=["assignments"], n_a=6000, n_b=4000))[0]
 
     assert run(MISSING)[0].issue_reason == "1월 21일의 주문 기록이 빠졌습니다."
     assert both.issue_reason == (

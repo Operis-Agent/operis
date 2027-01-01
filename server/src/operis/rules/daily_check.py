@@ -27,7 +27,7 @@ class DayFacts:
     """점검할 하루의 값. 차이는 A−B이고, 계산할 수 없으면 None이다."""
 
     day: date
-    missing: MissingRecord | None
+    missing: list[MissingRecord]  # 그날 빠진 기록
     n_a: int
     n_b: int
     promo_diff: float | None  # 그날 하루
@@ -82,9 +82,10 @@ def _has_signal(facts: DayFacts) -> bool:
 def _find_issue(facts: DayFacts, rule: CheckRule) -> str | None:
     """화면에 보일 이유. 문제가 없으면 None이다."""
     reasons: list[str] = []
-    if facts.missing is not None:
+    if facts.missing:
+        labels = "과 ".join(_MISSING_LABELS[record] for record in facts.missing)
         day = f"{facts.day.month}월 {facts.day.day}일"
-        reasons.append(f"{day}의 {_MISSING_LABELS[facts.missing]} 기록이 빠졌습니다.")
+        reasons.append(f"{day}의 {labels} 기록이 빠졌습니다.")
     if _ratio_p_value(facts, rule) < rule.ratio_p_threshold:
         reasons.append(f"배정 비율이 어긋났습니다(A {facts.n_a:,}명, B {facts.n_b:,}명).")
     return " ".join(reasons) or None
