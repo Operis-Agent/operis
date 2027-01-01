@@ -38,7 +38,7 @@ def past_cases(
     def read(conn: psycopg.Connection, _: None) -> ToolResult:
         event = current_event(conn, experiment_id)
         if event is None:
-            raise ValueError("승인된 실험이 아닙니다.")
+            raise ValueError("설정안이 없는 실험입니다.")
         cases = [to_case(record, event) for record in past_records(conn)]
         cases.sort(key=lambda case: not case.is_similar)
         return ToolResult(

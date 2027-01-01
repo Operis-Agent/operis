@@ -25,7 +25,7 @@ _CURRENT_EVENT = """
 select s.name as slot_location, v.discount_bps,
        (v.starts_at at time zone 'Asia/Seoul')::date as period_start,
        ((v.ends_at - interval '1 microsecond') at time zone 'Asia/Seoul')::date as period_end,
-       v.starts_at <= experiment.clock() as has_started,
+       a.version_id is not null and v.starts_at <= experiment.clock() as has_started,
        -- 마지막 날은 다음 날 오전 6시에 마감한다(experiment_days.py).
        experiment.clock() >= (
            ((v.ends_at - interval '1 microsecond') at time zone 'Asia/Seoul')::date
@@ -39,10 +39,14 @@ select s.name as slot_location, v.discount_bps,
            where x.version_id = v.version_id and x.role = 'promo'
            order by c.name
        ) as categories
-from experiment.approved_versions v
-join experiment.experiments e using (experiment_id)
+from experiment.experiment_versions v
+left join experiment.approved_versions a on a.version_id = v.version_id
+join experiment.experiments e on e.experiment_id = v.experiment_id
 join experiment.home_slots s using (slot_id)
-where v.experiment_id = %s
+where v.experiment_id = %s and v.created_at <= experiment.clock()
+-- 승인한 설정안이 먼저고, 없으면 가장 최근 설정안이다.
+order by a.version_id is null, v.version_no desc
+limit 1
 """
 
 
@@ -65,7 +69,7 @@ class CurrentEvent(NamedTuple):
     discount_bps: int | None
     period_start: date
     period_end: date
-    has_started: bool
+    has_started: bool  # 승인했고 시작일이 됐다
     is_over: bool  # 마지막 날까지 마감했다
     categories: list[str]  # 행사 상품의 분류 이름
 
@@ -77,6 +81,6 @@ def past_records(conn: psycopg.Connection) -> list[PastRecord]:
 
 
 def current_event(conn: psycopg.Connection, experiment_id: int) -> CurrentEvent | None:
-    """승인된 실험이 아니면 None이다."""
+    """승인한 설정안의 조건. 승인 전이면 가장 최근 설정안이고, 설정안이 없으면 None이다."""
     with conn.cursor(row_factory=class_row(CurrentEvent)) as cur:
         return cur.execute(_CURRENT_EVENT, [experiment_id]).fetchone()

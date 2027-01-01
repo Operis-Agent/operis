@@ -128,6 +128,76 @@ def test_event_that_has_not_started_is_not_called_ongoing(as_of: datetime, reaso
     assert {metric.reason for case in ask(as_of) for metric in case.metrics} == {reason}
 
 
+def add_draft(conn: psycopg.Connection, discount_bps: int) -> None:
+    """할인율만 다른 새 설정안. 1.20 정오에 만들었고 승인하지 않았다."""
+    conn.execute(
+        "insert into experiment.experiment_versions"
+        " (version_id, experiment_id, version_no, starts_at, ends_at, discount_bps,"
+        "  created_by, created_at)"
+        " select 99, experiment_id, 2, starts_at, ends_at, %s, created_by, '2027-01-20 12:00+09'"
+        " from experiment.experiment_versions where version_id = 1",
+        [discount_bps],
+    )
+    conn.execute(
+        "insert into experiment.experiment_products"
+        " select (jsonb_populate_record(x, '{\"version_id\": 99}')).*"
+        " from experiment.experiment_products x where version_id = 1"
+    )
+
+
+def cancel_approval(conn: psycopg.Connection) -> None:
+    conn.execute(
+        "update experiment.experiment_versions set approval_cancelled_by = approved_by,"
+        " approval_cancelled_at = '2027-01-20 11:00+09' where version_id = 1"
+    )
+
+
+def discounts(cases: list[PastCase]) -> set[str]:
+    """이번 행사의 할인율로 견준 값."""
+    return {d.current for case in cases for d in case.differences if d.field == "discount_rate"}
+
+
+@pytest.mark.usefixtures("reader")
+def test_plan_waiting_for_approval_is_compared() -> None:
+    # 시연 DB의 설정안은 1.19 10시 15분에 만들고 10시 40분에 승인했다.
+    waiting = ask(datetime(2027, 1, 19, 10, 30, tzinfo=KST))
+
+    assert waiting == ask(datetime(2027, 1, 19, 10, 40, tzinfo=KST))
+    assert discounts(waiting) == {"15%"}
+
+
+@pytest.mark.parametrize(
+    ("as_of", "expected"),
+    [
+        (datetime(2027, 1, 20, 11, 59, tzinfo=KST), "15%"),
+        (datetime(2027, 1, 20, 12, tzinfo=KST), "30%"),
+    ],
+    ids=["새 설정안을 만들기 전", "만든 뒤"],
+)
+def test_latest_plan_is_used_after_the_approval_is_cancelled(
+    changed: psycopg.Connection, as_of: datetime, expected: str
+) -> None:
+    cancel_approval(changed)
+    add_draft(changed, 3000)
+
+    assert discounts(ask(as_of)) == {expected}
+
+
+def test_approved_plan_comes_before_a_newer_draft(changed: psycopg.Connection) -> None:
+    add_draft(changed, 3000)
+
+    assert discounts(ask()) == {"15%"}
+
+
+def test_unapproved_plan_never_starts(changed: psycopg.Connection) -> None:
+    cancel_approval(changed)
+
+    # 승인하지 않은 채 시작일과 마지막 날이 지났다.
+    for as_of in (AS_OF, datetime(2027, 2, 10, tzinfo=KST)):
+        reasons = {metric.reason for case in ask(as_of) for metric in case.metrics}
+        assert reasons == {"이번 행사가 아직 시작하지 않아 견줄 결과가 없다."}
+
+
 @pytest.mark.usefixtures("reader")
 def test_amounts_are_comparable_only_after_the_event_ends() -> None:
     # 마지막 날(2.3)은 다음 날 오전 6시에 마감한다.
@@ -246,7 +316,7 @@ def test_no_record_is_told(changed: psycopg.Connection) -> None:
 
 
 @pytest.mark.usefixtures("reader")
-def test_unapproved_experiment_is_a_failure_not_nothing() -> None:
+def test_unknown_experiment_is_a_failure_not_nothing() -> None:
     result = past_cases("offset", AS_OF, 999, 1)
 
     assert (result.status, result.rows) == ("query_failed", [])
