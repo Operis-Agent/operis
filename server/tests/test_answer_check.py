@@ -423,6 +423,30 @@ def test_unverified_reason_must_match_the_record(
 
 
 @pytest.mark.parametrize(
+    ("saved_reason", "reason", "recorded", "matches"),
+    [
+        # 조사에서는 확인했거나 다른 이유로 못 봤고, 이번에는 조회에 실패했다.
+        (None, "query_failed", [], True),
+        ("missing", "query_failed", [], True),
+        ("missing", "permission_denied", [], False),
+        (None, "query_limit", ["query_limit"], True),
+        (None, "query_limit", [], False),
+    ],
+)
+def test_saved_row_does_not_hide_this_query(
+    saved_reason: str | None, reason: str, recorded: list[str], matches: bool
+) -> None:
+    request = answer(
+        sentence(
+            "확인하지 못했습니다.", "unverified", (7, "12/stockout"), (4, None), reason=reason
+        ),
+        queries=[saved_candidate(saved_reason), STOCK_FAILED],
+        recorded_reasons=recorded,
+    )
+    assert (find_failures(request) == []) == matches
+
+
+@pytest.mark.parametrize(
     ("doc_code", "marketers", "lead"),
     [
         ("POL-PROMO", True, True),
@@ -464,3 +488,14 @@ def test_one_hidden_row_blocks_the_whole_answer() -> None:
         sentence("안내입니다.", "notice"), queries=[RECEIPT, PAST_CASES, mixed], **MARKETER
     )
     assert [failure.sentence_index for failure in find_failures(request)] == [None]
+
+
+def test_empty_security_level_is_treated_as_confidential() -> None:
+    row = COMMISSION.rows[0]
+    unknown = row.model_copy(update={"values": (row.values or {}) | {"security_level": None}})
+    request = answer(
+        sentence("안내입니다.", "notice"),
+        queries=[COMMISSION.model_copy(update={"rows": [unknown]})],
+        **MARKETER,
+    )
+    assert [failure.check for failure in find_failures(request)] == ["confidential"]

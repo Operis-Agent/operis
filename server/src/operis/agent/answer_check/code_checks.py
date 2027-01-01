@@ -43,9 +43,11 @@ def find_failures(request: AnswerCheckRequest) -> list[Failure]:
 def _hidden_document(request: AnswerCheckRequest) -> str | None:
     for query in request.queries:
         for row in _rows(query):
-            level = (row.values or {}).get("security_level")
-            doc_code = row.row_key.split("/")[0]
-            if level is not None and not can_read(request.asker_role, doc_code, str(level)):
+            if "security_level" not in (values := row.values or {}):
+                continue
+            # 등급이 비었으면 '일반'이 아니므로 can_read가 대외비로 본다.
+            level, doc_code = str(values["security_level"]), row.row_key.split("/")[0]
+            if not can_read(request.asker_role, doc_code, level):
                 return f"{query.query_no}번 조회에 볼 수 없는 문서({doc_code})가 있습니다."
     return None
 
@@ -89,12 +91,13 @@ def _reason_problem(
     cited = [(query, ref.row_key) for ref in sentence.refs if (query := queries.get(ref.query_no))]
     results = [query for query, _ in cited if isinstance(query, ToolResult)]
     rows = [row for query, row_key in cited for row in _rows(query) if row.row_key == row_key]
-    # 저장된 조사의 후보 줄. 조회의 상태는 ok이므로 그 줄에 적힌 이유와 맞춰 본다.
-    saved = [row.values for row in rows if row.values and "unverified_reason" in row.values]
-    if saved:
-        matched = any(values["unverified_reason"] == reason for values in saved)
+    # 저장된 조사의 후보 줄에 적힌 이유. 그 조회의 상태는 ok라서 줄의 이유와 맞춰 본다.
+    saved = [why for row in rows if (why := (row.values or {}).get("unverified_reason"))]
+    if reason in saved:
+        matched = True
     elif reason in ("query_limit", "stopped_early"):
-        matched = reason in recorded_reasons
+        # 저장된 이유가 따로 있으면 이번 답의 횟수로 바꿔 말하지 못한다.
+        matched = not saved and reason in recorded_reasons
     elif reason == "low_count":
         matched = any(row.status == "low_count" for row in rows)
     elif reason == "missing":
