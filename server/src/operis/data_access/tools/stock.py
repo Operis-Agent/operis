@@ -16,8 +16,13 @@ from operis.data_access.posong.stock_records import (
     stock_options,
     stockouts_between,
 )
-from operis.data_access.tools._compare import MAX_PRODUCTS, asked_days
-from operis.data_access.tools._run import InvalidInput, choose_products, run_tool
+from operis.data_access.tools._run import (
+    MAX_PRODUCTS,
+    InvalidInput,
+    asked_days,
+    choose_products,
+    run_tool,
+)
 
 _ALLOWED = ("product_group", "product_codes", "period_from", "period_to", "size_code")
 
@@ -39,21 +44,22 @@ def stock(
         options = stock_options(conn, ids)
         stockouts = stockouts_between(conn, ids, conditions.period_from, conditions.period_to)
 
-        products, guides = chosen, []
+        products = chosen
         if (size := conditions.size_code) is not None:
             sizes = dict.fromkeys(o.size for o in options)
             options = [o for o in options if o.size == size]
             stockouts = [s for s in stockouts if s.size == size]
-            products = [p for p in chosen if p.id in {o.product_id for o in options}]
+            with_size = {o.product_id for o in options}
+            products = [p for p in chosen if p.id in with_size]
             if not products:
                 raise InvalidInput(
                     f"고른 상품에 없는 사이즈입니다. {', '.join(sizes)} 가운데 하나를 넣거나 "
                     "비워서 다시 조회하세요."
                 )
-            if without := len(chosen) - len(products):
-                guides.append(f"고른 상품 가운데 {without}개는 그 사이즈가 없어 뺐습니다.")
 
-        rows, guide = pick_stock_rows(products, options, stockouts)
+        rows, guides = pick_stock_rows(products, options, stockouts)
+        if without := len(chosen) - len(products):
+            guides.append(f"고른 상품 가운데 {without}개는 그 사이즈가 없어 뺐습니다.")
         named = {row.row_key for row in rows} | set(conditions.product_codes or [])
         return ToolResult(
             query_no=query_no,
@@ -69,7 +75,7 @@ def stock(
                 "catalog.skus",
             ],
             gaps=None,
-            next_action=" ".join([*guides, *guide]) or None,
+            next_action=" ".join(guides) or None,
         )
 
     return run_tool(
@@ -121,10 +127,11 @@ def _to_row(
     product: Product, options: list[Option], stockouts: list[Stockout], unknown: bool
 ) -> ResultRow:
     # 색상이 여럿이면 합친다. 하나라도 모르면 합도 모른다.
+    own = [o for o in options if o.product_id == product.id]
     stock_by_size: dict[str, JsonValue] = {}
-    for size in dict.fromkeys(o.size for o in options if o.product_id == product.id):
-        known = [o.quantity for o in options if (o.product_id, o.size) == (product.id, size)]
-        stock_by_size[size] = None if None in known else sum(q for q in known if q is not None)
+    for size in dict.fromkeys(o.size for o in own):
+        quantities = [o.quantity for o in own if o.size == size]
+        stock_by_size[size] = None if None in quantities else sum(filter(None, quantities))
     found: list[JsonValue] = [
         {
             "color_code": s.color,

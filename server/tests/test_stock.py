@@ -22,7 +22,7 @@ WEEK: dict[str, Any] = {
     "product_group": "non_promo",
 }
 KNIT = WEEK | {"product_group": None, "product_codes": ["PRD-00163"]}
-STARTED, ENDED = "2027-01-26T09:34:31+09:00", "2027-01-27T08:00:00+09:00"
+ENDED = "2027-01-27T08:00:00+09:00"
 
 
 def ask(
@@ -57,10 +57,9 @@ def test_real_result_equals_fake(scenario: Scenario, fake: ToolResult) -> None:
 @pytest.mark.usefixtures("reader")
 def test_restock_is_seen_only_after_it_happened() -> None:
     eight = datetime(2027, 1, 27, 8, tzinfo=KST)
-    until_27 = KNIT | {"period_to": "2027-01-27"}
 
-    assert ends(ask(until_27, "wobble", eight.replace(hour=7, minute=59))) == [None]
-    assert ends(ask(until_27, "wobble", eight)) == [ENDED]
+    assert ends(ask(KNIT, "wobble", eight.replace(hour=7, minute=59))) == [None]
+    assert ends(ask(KNIT, "wobble", eight)) == [ENDED]
 
 
 @pytest.mark.usefixtures("reader")

@@ -22,8 +22,8 @@ select s.product_id, s.color_code, s.size_code, o.started_at, o.ended_at
 from experiment.asof_stockout_periods o
 join catalog.skus s using (sku_id)
 where s.product_id = any(%(product_ids)s)
-  and o.started_at < (%(last)s::date + 1)::timestamp at time zone 'Asia/Seoul'
-  and (o.ended_at is null or o.ended_at > %(first)s::date::timestamp at time zone 'Asia/Seoul')
+  and (o.started_at at time zone 'Asia/Seoul')::date <= %(last)s
+  and (o.ended_at is null or o.ended_at at time zone 'Asia/Seoul' > %(first)s)
 order by o.started_at, s.color_code, s.size_code
 """
 

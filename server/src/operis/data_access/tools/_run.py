@@ -17,9 +17,12 @@ from operis.contracts.tool_result import (
     ToolResult,
 )
 from operis.data_access.posong.connection import Scenario, read_posong
+from operis.data_access.posong.experiment_days import ExperimentDay
 from operis.data_access.posong.products import Product
 
 logger = logging.getLogger(__name__)
+
+MAX_PRODUCTS = 10  # 한 번에 보여 주는 상품
 
 _NO_AS_OF = "기준 시각이 없어 지금은 어떤 자료도 조회할 수 없습니다."
 _DENIED = (
@@ -136,6 +139,25 @@ def _read_conditions(
     return conditions.model_copy(
         update={"product_codes": list(dict.fromkeys(conditions.product_codes))}
     )
+
+
+def asked_days(
+    days: list[ExperimentDay], conditions: ProductConditions, subject: str
+) -> list[ExperimentDay]:
+    """실험 기간 가운데 물은 날. subject는 안내의 주어("결제액은")다."""
+    if not days:
+        raise ValueError("승인된 실험이 아닙니다.")
+    first, last = days[0].day, days[-1].day
+    if conditions.period_from < first or conditions.period_to > last:
+        raise InvalidInput(f"실험 기간인 {first}부터 {last}까지의 날짜로 다시 조회하세요.")
+    asked = [day for day in days if conditions.period_from <= day.day <= conditions.period_to]
+    if not asked[-1].closed:
+        closed = [day.day for day in days if day.closed]
+        raise InvalidInput(
+            f"{conditions.period_to}의 {subject} 아직 집계 중입니다. "
+            + (f"끝일을 {closed[-1]}까지로 넣어 다시 조회하세요." if closed else "")
+        )
+    return asked
 
 
 def choose_products(products: list[Product], conditions: ProductConditions) -> list[Product]:
