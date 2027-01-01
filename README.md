@@ -55,12 +55,23 @@ docker cp server/src/operis/data_access/posong/reader_role.sql operis-pg:/dumps/
 docker exec operis-pg sh -c 'until pg_isready -q -h 127.0.0.1 -U operis; do sleep 1; done; for f in /dumps/*.sql.gz; do db=$(basename $f .sql.gz); gzip -t $f && createdb -U operis $db && gzip -dc $f | psql -U operis -d $db -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction && psql -U operis -d $db -q -v ON_ERROR_STOP=1 -v password=operis_reader -f /dumps/reader_role.sql -c analyze && echo $db; done'
 ```
 
-`server/.env`에 아래 두 줄을 적는다. DB 이름은 코드가 붙인다.
+`server/.env`에 아래 세 줄을 적는다. DB 이름은 코드가 붙인다.
 
 ```text
 AI_DB_URL=postgresql://operis_reader:operis_reader@127.0.0.1:5433
 TEST_DB_URL=postgresql://operis:operis@127.0.0.1:5433
+APP_DB_URL=postgresql://operis:operis@127.0.0.1:5433
 ```
+
+덤프에 없는 칸과 테이블을 더한다. 덤프를 넣은 뒤와, 변경 파일이 새로 들어온 `main`을 받은 뒤에 실행한다. 상황별 DB에 차례로 적용하고, 이미 적용한 것은 건너뛴다.
+
+```bash
+cd server
+uv sync
+uv run --env-file .env alembic upgrade head
+```
+
+- 구조를 바꿀 때는 `uv run alembic revision --rev-id 0002 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
 
 - 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
 - 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.
