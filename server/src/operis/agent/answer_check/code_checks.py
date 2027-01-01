@@ -22,9 +22,7 @@ def find_failures(request: AnswerCheckRequest) -> list[Failure]:
     """코드로 찾은 것만 돌려준다. 빈 목록이어도 통과가 아니다. 나머지 검사가 남아 있다."""
     # 볼 수 없는 문서가 섞인 답은 고치지 않으므로, 그 문서를 더 읽지 않게 여기서 멈춘다.
     if hidden := _hidden_document(request):
-        return [
-            Failure(sentence_index=None, check="confidential", reason=hidden, actions=[]),
-        ]
+        return [Failure(sentence_index=None, check="confidential", reason=hidden, actions=[])]
 
     queries: Queries = {query.query_no: query for query in request.queries}
     failures: list[Failure] = []
@@ -44,9 +42,7 @@ def find_failures(request: AnswerCheckRequest) -> list[Failure]:
 
 def _hidden_document(request: AnswerCheckRequest) -> str | None:
     for query in request.queries:
-        if isinstance(query, InvestigationReceipt):
-            continue
-        for row in query.rows:
+        for row in _rows(query):
             level = (row.values or {}).get("security_level")
             doc_code = row.row_key.split("/")[0]
             if level is not None and not can_read(request.asker_role, doc_code, str(level)):
@@ -70,14 +66,12 @@ def _evidence_problem(
 def _ref_problem(ref: Ref, query: ToolResult | InvestigationReceipt | None) -> str | None:
     if query is None:
         return f"{ref.query_no}번 조회가 없습니다."
-    if isinstance(query, ToolResult):
-        if query.status != "ok":
-            return f"{ref.query_no}번 조회는 상태가 {query.status}라 근거가 되지 않습니다."
-        if ref.row_key is None and query.rows:
-            return f"{ref.query_no}번 조회의 어느 줄이 근거인지 적지 않았습니다."
+    if isinstance(query, ToolResult) and query.status != "ok":
+        return f"{ref.query_no}번 조회는 상태가 {query.status}라 근거가 되지 않습니다."
+    rows = _rows(query)
     if ref.row_key is None:
-        return None
-    row = _row(query, ref.row_key)
+        return f"{ref.query_no}번 조회의 어느 줄이 근거인지 적지 않았습니다." if rows else None
+    row = next((row for row in rows if row.row_key == ref.row_key), None)
     if row is None:
         return f"{ref.query_no}번 조회에 {ref.row_key} 줄이 없습니다."
     if row.status != "ok":
@@ -94,7 +88,7 @@ def _reason_problem(
 
     cited = [(query, ref.row_key) for ref in sentence.refs if (query := queries.get(ref.query_no))]
     results = [query for query, _ in cited if isinstance(query, ToolResult)]
-    rows = [row for query, row_key in cited if (row := _row(query, row_key))]
+    rows = [row for query, row_key in cited for row in _rows(query) if row.row_key == row_key]
     # 저장된 조사의 후보 줄. 조회의 상태는 ok이므로 그 줄에 적힌 이유와 맞춰 본다.
     saved = [row.values for row in rows if row.values and "unverified_reason" in row.values]
     if saved:
@@ -110,7 +104,5 @@ def _reason_problem(
     return None if matched else f"미확인인 이유({reason})가 조회한 기록과 맞지 않습니다."
 
 
-def _row(query: ToolResult | InvestigationReceipt, row_key: str | None) -> ResultRow | None:
-    if isinstance(query, InvestigationReceipt):
-        return None
-    return next((row for row in query.rows if row.row_key == row_key), None)
+def _rows(query: ToolResult | InvestigationReceipt) -> list[ResultRow]:
+    return query.rows if isinstance(query, ToolResult) else []  # 접수 결과에는 줄이 없다.

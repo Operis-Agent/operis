@@ -126,8 +126,7 @@ def test_fakes_follow_contract(request_: AnswerCheckRequest, result: AnswerCheck
 def test_fakes_match_code_checks() -> None:
     assert find_failures(REQUEST_SUPPORTED) == CHECK_PASSED.failures
     assert find_failures(REQUEST_UNSUPPORTED) == CHECK_FAILED.failures
-    hidden = document(4, ("POL-COMMISSION/v1.2/6/1", "대외비"))
-    blocked = REQUEST_UNSUPPORTED.model_copy(update={"queries": [hidden]})
+    blocked = REQUEST_UNSUPPORTED.model_copy(update={"queries": [COMMISSION]})
     # 근거가 없는 문장도 있지만, 막을 답이라 그것은 돌려주지 않는다.
     assert find_failures(blocked) == CHECK_BLOCKED.failures
 

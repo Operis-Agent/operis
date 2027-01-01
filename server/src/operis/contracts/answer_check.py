@@ -84,8 +84,12 @@ class AnswerCheckResult(_Contract):
 
     @model_validator(mode="after")
     def _check(self) -> Self:
-        expected = {"pass": self.failures == [], "not_checked": self.failures is None}
-        if not expected.get(self.result, bool(self.failures)):
+        allowed = {
+            "pass": self.failures == [],
+            "fail": bool(self.failures),
+            "not_checked": self.failures is None,
+        }
+        if not allowed[self.result]:
             raise ValueError("pass면 [], fail이면 한 줄 이상, not_checked면 None이다")
         found = [(failure.sentence_index, failure.check) for failure in self.failures or []]
         if len(set(found)) != len(found):
