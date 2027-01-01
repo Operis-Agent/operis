@@ -3,17 +3,21 @@
 import logging
 from collections.abc import Callable, Mapping
 from datetime import datetime
+from typing import get_args
 
 import psycopg
 from pydantic import JsonValue, ValidationError
 
-from operis.contracts.tool_result import ProductConditions, QueryStatus, ToolResult
+from operis.contracts.tool_result import (
+    ProductConditions,
+    ProductGroup,
+    QueryStatus,
+    ToolResult,
+)
 from operis.data_access.posong.connection import Scenario, read_posong
 from operis.data_access.posong.products import Product
 
 logger = logging.getLogger(__name__)
-
-_ALLOWED = ("product_group", "product_codes", "period_from", "period_to")
 
 _NO_AS_OF = "기준 시각이 없어 지금은 어떤 자료도 조회할 수 없습니다."
 _DENIED = (
@@ -33,26 +37,25 @@ class InvalidInput(Exception):
 def run_tool(
     read: Callable[[psycopg.Connection, ProductConditions], ToolResult],
     *,
+    allowed: tuple[str, ...],
     scenario: Scenario,
     as_of: datetime | None,
     query_no: int,
     params: Mapping[str, JsonValue],
 ) -> ToolResult:
-    """read를 많아야 두 번 실행한다. 실패는 예외가 아니라 결과의 상태로 돌려준다."""
+    """read를 많아야 두 번 실행한다. 실패는 예외가 아니라 결과의 상태로 돌려준다.
+
+    allowed는 이 도구가 받는 조건의 이름이다.
+    """
 
     def failed(status: QueryStatus, next_action: str) -> ToolResult:
-        conditions = {name: params.get(name) for name in ProductConditions.model_fields}
-        # 상품 번호 자리에 고객 번호를 넣었어도 결과로 다시 나가지 않게 한다(P-72).
-        if (codes := conditions["product_codes"]) is not None:
-            codes = codes if isinstance(codes, list) else [codes]
-            conditions["product_codes"] = [c for c in codes if str(c).startswith("PRD-")]
         return ToolResult(
             query_no=query_no,
             status=status,
             rows=[],
             product_names=None,
             shared_by_both=None,
-            conditions=conditions,
+            conditions=_valid_conditions(params, allowed),
             as_of=as_of,
             sources=[],
             gaps=None,
@@ -63,7 +66,7 @@ def run_tool(
         return failed("query_failed", _NO_AS_OF)
     for _ in range(2):
         try:
-            conditions = _read_conditions(params)
+            conditions = _read_conditions(params, allowed)
             with read_posong(scenario, as_of) as conn:
                 # shortcut: 도구가 아니라 SQL 하나에 5초다. 넘기는 도구가 생기면 남은 시간을 나눈다.
                 conn.execute("set local statement_timeout = '5s'")
@@ -78,19 +81,36 @@ def run_tool(
     return failed("query_failed", _FAILED)
 
 
-def _read_conditions(params: Mapping[str, JsonValue]) -> ProductConditions:
+def _valid_conditions(
+    params: Mapping[str, JsonValue], allowed: tuple[str, ...]
+) -> dict[str, JsonValue]:
+    """실패한 결과에 적을 조건. 고객 번호를 넣었어도 다시 나가지 않게 틀린 값은 비운다(P-72)."""
+    given = {name: params.get(name) for name in allowed}
+    try:
+        ProductConditions.model_validate(given)
+    except ValidationError as error:
+        given |= {str(detail["loc"][0]): None for detail in error.errors()}
+    if isinstance(codes := given.get("product_codes"), list):
+        given["product_codes"] = [code for code in codes if str(code).startswith("PRD-")]
+    return dict.fromkeys(ProductConditions.model_fields) | given
+
+
+def _read_conditions(
+    params: Mapping[str, JsonValue], allowed: tuple[str, ...]
+) -> ProductConditions:
     # 모르는 칸을 무시하면, 좁혀지지 않은 값을 AI가 좁힌 값으로 읽는다.
-    if any(value is not None and name not in _ALLOWED for name, value in params.items()):
+    if any(value is not None and name not in allowed for name, value in params.items()):
         raise InvalidInput(
-            f"이 도구에는 {', '.join(_ALLOWED)}만 넣을 수 있습니다. 나머지를 빼고 다시 조회하세요."
+            f"이 도구에는 {', '.join(allowed)}만 넣을 수 있습니다. 나머지를 빼고 다시 조회하세요."
         )
     try:
         conditions = ProductConditions.model_validate(params)
     except ValidationError as error:
         names = dict.fromkeys(str(detail["loc"][0]) for detail in error.errors())
         raise InvalidInput(
-            f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 promo, comparison, "
-            "non_promo 가운데 하나, 상품 번호는 목록, 날짜는 2027-01-21처럼 넣으세요."
+            f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 "
+            f"{', '.join(get_args(ProductGroup))} 가운데 하나, 상품 번호는 목록, "
+            "날짜는 2027-01-21처럼 넣으세요."
         ) from error
     if conditions.product_group is not None and conditions.product_codes is not None:
         raise InvalidInput("product_group과 product_codes 가운데 하나만 넣어 다시 조회하세요.")

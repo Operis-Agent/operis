@@ -1,14 +1,15 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime
 from typing import Any
+from unittest.mock import MagicMock
 
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
 from test_tool_result import check_compared_products, check_tool_result
 
-from operis.contracts.tool_result import Gap, ProductConditions, ToolResult
+from operis.contracts.tool_result import KST, Gap, ProductConditions, ToolResult
 from operis.contracts.tool_result_fakes import PRODUCT_SALES_COMPARISON, PRODUCT_SALES_NON_PROMO
 from operis.data_access.metrics import Comparison
 from operis.data_access.posong.connection import Scenario, read_posong, set_as_of
@@ -20,9 +21,9 @@ from operis.data_access.posong.sales_metrics import (
     sales_metrics,
 )
 from operis.data_access.tools import _run
+from operis.data_access.tools import product_sales as sales_tool
 from operis.data_access.tools.product_sales import pick_rows, product_sales
 
-KST = timezone(timedelta(hours=9))
 AS_OF = datetime(2027, 1, 28, 7, tzinfo=KST)
 WEEK: dict[str, Any] = {"period_from": "2027-01-21", "period_to": "2027-01-27"}
 KNITS = [row.row_key for row in PRODUCT_SALES_COMPARISON.rows[1:]]
@@ -140,10 +141,7 @@ def test_hidden_products_come_after_the_order() -> None:
     result = ask(first_day | {"product_group": "comparison"})
 
     check_compared_products(result)
-    statuses = [row.status for row in result.rows]
-    assert "low_count" in statuses
-    # 가린 줄은 보이는 줄의 뒤에 모아, 자리만 보고 금액을 짐작하지 못하게 한다.
-    assert statuses == sorted(statuses, reverse=True)
+    assert "low_count" in {row.status for row in result.rows}
     assert "비웠습니다" in (result.next_action or "")
 
 
@@ -189,9 +187,7 @@ def test_wrong_input_says_how_to_fix_it(change: dict[str, Any], message: str) ->
 
     assert result.status == "invalid_input"
     assert message in (result.next_action or "")
-    assert set(change.items() if "product_codes" not in change else []) <= set(
-        (k, v) for k, v in result.conditions.items() if not isinstance(v, list)
-    )
+    assert change.items() <= result.conditions.items()
 
 
 @pytest.mark.usefixtures("reader")
@@ -207,7 +203,9 @@ def test_query_stops_after_five_seconds() -> None:
         limits.append(conn.execute("show statement_timeout").fetchone())
         return PRODUCT_SALES_COMPARISON
 
-    _run.run_tool(read, scenario="offset", as_of=AS_OF, query_no=1, params=WEEK)
+    _run.run_tool(
+        read, allowed=tuple(WEEK), scenario="offset", as_of=AS_OF, query_no=1, params=WEEK
+    )
 
     assert limits == [("5s",)]
 
@@ -223,10 +221,6 @@ def test_customer_of_two_products_is_counted_once(changed: psycopg.Connection) -
 
 
 # 아래는 DB 없이 본다.
-
-
-class NoDb:
-    def execute(self, _: str) -> None: ...
 
 
 @pytest.mark.parametrize(
@@ -253,22 +247,29 @@ def test_wrong_input_is_refused_before_reading(
     assert message in (result.next_action or "")
 
 
-@pytest.mark.parametrize("codes", [["CUS-0000001", "PRD-99999"], "CUS-0000001"])
-def test_customer_number_is_not_echoed(monkeypatch: pytest.MonkeyPatch, codes: Any) -> None:
-    @contextmanager
-    def no_db(*_: object) -> Iterator[Any]:
-        yield NoDb()
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"product_codes": ["CUS-0000001", "PRD-99999"]},
+        {"product_codes": "CUS-0000001"},
+        {"product_group": "CUS-0000001"},
+        {"period_from": "CUS-0000001"},
+        {"size_code": "CUS-0000001"},
+        {"CUS-0000001": 1},
+    ],
+    ids=str,
+)
+def test_customer_number_is_not_echoed(
+    monkeypatch: pytest.MonkeyPatch, change: dict[str, Any]
+) -> None:
+    monkeypatch.setattr(_run, "read_posong", MagicMock())
+    monkeypatch.setattr(sales_tool, "experiment_products", lambda *_: [])
 
-    def read(_: psycopg.Connection, conditions: ProductConditions) -> ToolResult:
-        _run.choose_products([], conditions)
-        raise AssertionError("없는 상품인데 막지 않음")
-
-    monkeypatch.setattr(_run, "read_posong", no_db)
-    params = WEEK | {"product_codes": codes}
-    result = _run.run_tool(read, scenario="offset", as_of=AS_OF, query_no=1, params=params)
+    result = ask(WEEK | change)
 
     assert result.status == "invalid_input"
     assert "CUS" not in result.model_dump_json()
+    assert result.conditions["period_to"] == "2027-01-27"
 
 
 @pytest.mark.parametrize(
@@ -284,10 +285,6 @@ def test_customer_number_is_not_echoed(monkeypatch: pytest.MonkeyPatch, codes: A
 def test_failures_are_told_apart_from_nothing(
     monkeypatch: pytest.MonkeyPatch, errors: list[Exception], status: str, calls: int
 ) -> None:
-    @contextmanager
-    def no_db(*_: object) -> Iterator[Any]:
-        yield NoDb()
-
     seen: list[ProductConditions] = []
 
     def read(_: psycopg.Connection, conditions: ProductConditions) -> ToolResult:
@@ -296,8 +293,10 @@ def test_failures_are_told_apart_from_nothing(
             raise errors[len(seen) - 1]
         return PRODUCT_SALES_COMPARISON
 
-    monkeypatch.setattr(_run, "read_posong", no_db)
-    result = _run.run_tool(read, scenario="offset", as_of=AS_OF, query_no=1, params=WEEK)
+    monkeypatch.setattr(_run, "read_posong", MagicMock())
+    result = _run.run_tool(
+        read, allowed=tuple(WEEK), scenario="offset", as_of=AS_OF, query_no=1, params=WEEK
+    )
 
     assert (result.status, len(seen)) == (status, calls)
     if status != "ok":

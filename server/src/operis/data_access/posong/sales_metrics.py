@@ -67,7 +67,9 @@ _ROW_SUMS = """
 with spent as materialized (
     select arm_code, customer_id, product_id, sum(net_amount) as amount
     from experiment.assigned_order_items
-    where experiment_id = %(experiment_id)s and sales_date = any(%(dates)s)
+    where experiment_id = %(experiment_id)s
+      and sales_date = any(%(dates)s)
+      and product_id = any(%(product_ids)s)
     group by arm_code, customer_id, product_id
 ), row_spent as (
     select r.row_key, s.arm_code, s.customer_id, sum(s.amount) as amount

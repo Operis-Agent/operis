@@ -19,6 +19,7 @@ from operis.data_access.posong.sales_metrics import (
 )
 from operis.data_access.tools._run import InvalidInput, choose_products, run_tool
 
+_ALLOWED = ("product_group", "product_codes", "period_from", "period_to")
 _MAX_PRODUCTS = 10
 _MIN_BUYERS = 5
 _TOTAL, _OTHERS = "total", "other_non_promo"
@@ -76,16 +77,16 @@ def product_sales(
             rows=rows,
             product_names={p.code: p.name for p in chosen if p.code in named},
             shared_by_both=False,
-            conditions=conditions.model_copy(update={"product_count": len(chosen)}).model_dump(
-                mode="json"
-            ),
+            conditions=conditions.model_dump(mode="json") | {"product_count": len(chosen)},
             as_of=as_of,
             sources=sources,
             gaps=[Gap(from_=d.gap_from, to=d.gap_to, arm="both") for d in days if not d.usable],
             next_action=next_action,
         )
 
-    return run_tool(read, scenario=scenario, as_of=as_of, query_no=query_no, params=params)
+    return run_tool(
+        read, allowed=_ALLOWED, scenario=scenario, as_of=as_of, query_no=query_no, params=params
+    )
 
 
 def _asked_days(days: list[SalesDay], conditions: ProductConditions) -> list[SalesDay]:
@@ -121,19 +122,19 @@ def pick_rows(
         (p for p in chosen if p.code not in low),
         key=lambda p: (sales[p.code].comparison.diff, p.code),
     )
-    shown, unseen = ranked[:_MAX_PRODUCTS], ranked[_MAX_PRODUCTS:]
-    unseen += [p for p in chosen if p.code in low] + (others if _OTHERS in low else [])
+    shown = ranked[:_MAX_PRODUCTS]
     # 합계에서 보이는 상품을 빼면 나머지의 값이 나온다. 그 고객이 적으면 상품을 하나 더 가린다.
     for arm in ("A", "B"):
+        unseen = [p for p in chosen if p not in shown] + (others if _OTHERS in low else [])
         bought = [p for p in shown if sales[p.code].buyers[arm]]
         if bought and _is_low(count_unseen(unseen).get(arm, 0)):
             extra = min(bought, key=lambda p: (sales[p.code].buyers[arm], p.code))
             shown.remove(extra)
-            unseen.append(extra)
             low.add(extra.code)
 
     hidden = [p for p in chosen if p.code in low]
-    listed = shown + hidden[: _MAX_PRODUCTS - len(shown)]
+    room = _MAX_PRODUCTS - len(shown)
+    listed = shown + hidden[:room]
     keys = [_TOTAL, *(p.code for p in listed), *([_OTHERS] if others else [])]
 
     guides = [_LOW_COUNT] if low & set(keys) else []
@@ -141,7 +142,7 @@ def pick_rows(
         guides.append(f"상품 {omitted}개를 생략했습니다.")
         if shown:
             guides.append(f"많이 줄어든 상품부터 {len(shown)}개만 적었습니다.")
-        if omitted_low := len(shown) + len(hidden) - len(listed):
+        if omitted_low := len(hidden[room:]):
             guides.append(
                 f"생략한 상품 가운데 {omitted_low}개는 고객이 적어 순서에 넣지 않았습니다."
             )

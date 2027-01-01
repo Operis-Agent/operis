@@ -46,6 +46,9 @@ def check_compared_products(result: ToolResult) -> None:
         assert f"{omitted}개" in (result.next_action or "")
     diffs = [row.diff.value for row in products if row.diff is not None]
     assert diffs == sorted(diffs)
+    # 가린 상품이 보이는 상품 사이에 있으면 자리만 보고 값을 짐작할 수 있다.
+    statuses = [row.status for row in products]
+    assert statuses == sorted(statuses, reverse=True)
 
     for row in result.rows:
         if row.status == "low_count":
