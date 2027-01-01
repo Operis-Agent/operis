@@ -179,7 +179,10 @@ def _reason(
             "판매 중이 아님" if _same(candidate.status, "active") is False else "모든 사이즈가 품절"
         )
     if conditions.in_stock == "unknown":
-        reasons.append("판매 상태를 모름" if candidate.status is None else "재고를 모름")
+        if candidate.status is None:
+            reasons.append("판매 상태를 모름")
+        if _has_stock(candidate) is None:
+            reasons.append("재고를 모름")
     if candidate.promotion is not None:
         reasons.append("이번 행사 상품" if candidate.promotion == "this" else "다른 행사 상품")
     if not reasons:

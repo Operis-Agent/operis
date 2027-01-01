@@ -182,6 +182,12 @@ def test_wobble_products_give_the_fake_result() -> None:
         ({"stock_by_size": {}}, "in_stock", "unknown", "재고를 모름"),
         ({"status": "discontinued"}, "in_stock", "fail", "판매 중이 아님"),
         ({"status": None}, "in_stock", "unknown", "판매 상태를 모름"),
+        (
+            {"status": None, "stock_by_size": {"M": None}},
+            "in_stock",
+            "unknown",
+            "판매 상태를 모름. 재고를 모름",
+        ),
         ({"promotion": "this"}, "not_in_promotion", "fail", "이번 행사 상품"),
         ({"promotion": "other"}, "not_in_promotion", "fail", "다른 행사 상품"),
     ],
