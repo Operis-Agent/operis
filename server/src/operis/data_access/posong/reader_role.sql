@@ -7,6 +7,7 @@ where not exists (select from pg_roles where rolname = 'operis_reader') \gexec
 
 grant usage on schema catalog, experiment, marketing to operis_reader;
 grant select on
+    catalog.categories,
     catalog.products,
     catalog.skus,
     experiment.approved_versions,
@@ -20,6 +21,8 @@ grant select on
     experiment.demo_clock,
     experiment.experiment_products,
     experiment.experiments,
+    experiment.home_slots,
+    experiment.promotion_records,
     marketing.promotion_products,
     marketing.promotion_status_periods,
     marketing.promotions
