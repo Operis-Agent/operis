@@ -7,8 +7,8 @@ import { pathToFileURL } from "node:url";
 
 const MODEL = "claude-sonnet-5-6";
 const MAX_RUNS = 5; // PR마다 자동으로 리뷰하는 횟수
-const MAX_FINDINGS = 15; // 결과를 환경 변수로 넘기므로 128KB를 넘지 않게 한다.
-const MAX_TEXT = 500;
+const MAX_FINDINGS = 15; // 결과를 환경 변수로 넘기므로 MAX_TEXT와 함께 128KB를 넘지 않게 한다.
+const MAX_TEXT = 400;
 const SECRET_ANSWERS = "docs/evaluation/chat-answers.md"; // 대화 담당이 보지 않기로 한 정답
 const CONTRACTS = "docs/업무_연결과_계약.md";
 const RELEASES = "### 해제 기록";
@@ -93,12 +93,22 @@ export function judge(result) {
   return { state: blocked ? "failure" : "success", description: count(result.findings) };
 }
 
+const LEAKED = { kind: "error", reason: "결과에 비밀 값처럼 보이는 글자가 있어 올리지 않았습니다.", called: true };
+
+// GitHub는 "계정:비밀번호@주소" 같은 모양이 든 출력을 통째로 버린다. 그런 노출을 지적한 결과가 사라지지 않게 바꿔 넘긴다.
+// 바꾼 글자는 공개 실행 기록에 찍히고 GitHub가 그 안의 토큰을 가리지 못하므로, 바꾸기 전에 확인한다.
+export function encode(result) {
+  const json = JSON.stringify(result);
+  return Buffer.from(hasSecret(json) ? JSON.stringify(LEAKED) : json).toString("base64");
+}
+
 // 게시 job은 앞 job의 결과를 믿지 않고 모양과 비밀 값을 다시 확인한다.
 export function parseResult(raw) {
   const error = (reason) => ({ kind: "error", reason, called: true });
   if (!raw) return error("리뷰가 끝나기 전에 멈췄습니다.");
-  if (hasSecret(raw)) return error("결과에 비밀 값처럼 보이는 글자가 있어 올리지 않았습니다.");
-  const result = JSON.parse(raw);
+  const json = Buffer.from(raw, "base64").toString();
+  if (hasSecret(json)) return LEAKED;
+  const result = JSON.parse(json);
   if (result.kind !== "reviewed") return result;
   const valid =
     Array.isArray(result.findings) && result.findings.every((f) => SEVERITIES.includes(f.severity));
@@ -168,7 +178,7 @@ const gh = (...args) => run("gh", ["api", ...args]);
 const ghBody = (method, path, data) =>
   run("gh", ["api", "-X", method, path, "--input", "-"], { input: JSON.stringify(data) });
 const readEvent = () => JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8"));
-const output = (result) => appendFileSync(env.GITHUB_OUTPUT, `result=${JSON.stringify(result)}\n`);
+const output = (result) => appendFileSync(env.GITHUB_OUTPUT, `result=${encode(result)}\n`);
 
 function findComment(number) {
   const filter = '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- ai-review "))) | {id, body}';
@@ -277,7 +287,7 @@ function review() {
     }
     reason = clean(out.result || out.subtype || error?.message || stderr || "이유를 알 수 없음", 300);
   }
-  return fail(`Claude가 리뷰를 끝내지 못했습니다: ${hasSecret(reason) ? "비밀 값이 섞여 가림" : reason}`);
+  return fail(`Claude가 리뷰를 끝내지 못했습니다: ${reason}`);
 }
 
 function publish() {

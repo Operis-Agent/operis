@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkRelease, clean, hasSecret, isTarget, judge, normalize, parseResult, readComment, render } from "./ai-review.mjs";
+import { checkRelease, clean, encode, hasSecret, isTarget, judge, normalize, parseResult, readComment, render } from "./ai-review.mjs";
 
 const finding = (severity, more = {}) => ({
   severity,
@@ -58,13 +58,30 @@ test("심각한 것부터 늘어놓고 자료 폴더 이름을 뺀다", () => {
 
 test("빈 결과, 비밀 값, 모르는 등급은 통과시키지 않는다", () => {
   const token = `sk-ant-${"a".repeat(20)}`;
-  for (const raw of ["", JSON.stringify(reviewed(finding("P3", { title: token }))), JSON.stringify(reviewed(finding("P9")))]) {
+  const base64 = (result) => Buffer.from(JSON.stringify(result)).toString("base64");
+  for (const raw of ["", base64(reviewed(finding("P3", { title: token }))), base64(reviewed(finding("P9")))]) {
     const result = parseResult(raw);
     assert.equal(judge(result).state, "error");
     assert.ok(!JSON.stringify(result).includes(token));
   }
+  // 넘기는 값은 공개 실행 기록에 찍히므로 바꾸기 전에도 확인한다.
+  for (const result of [reviewed(finding("P3", { title: token })), { kind: "error", reason: token }]) {
+    assert.ok(!Buffer.from(encode(result), "base64").toString().includes(token));
+    assert.equal(judge(parseResult(encode(result))).state, "error");
+  }
   assert.ok(hasSecret(`ghp_${"a".repeat(36)}`));
   assert.ok(!hasSecret("토큰은 sk-ant-로 시작한다"));
+});
+
+test("DB 주소가 든 지적도 GitHub가 버리지 않는 모양으로 넘기고, 가장 길어도 환경 변수에 들어간다", () => {
+  const url = "postgresql://user:example@127.0.0.1:5433";
+  const result = reviewed(finding("P0", { evidence: url }));
+  assert.ok(!encode(result).includes(url));
+  assert.deepEqual(parseResult(encode(result)), result);
+
+  const long = "가".repeat(5000);
+  const longest = finding("P0", { file: long, title: long, condition: long, evidence: long, fix: long });
+  assert.ok(encode(reviewed(...normalize(Array(50).fill(longest), exists))).length < 128 * 1024);
 });
 
 test("댓글의 커밋, 횟수, 해제 기록을 다시 읽는다", () => {
