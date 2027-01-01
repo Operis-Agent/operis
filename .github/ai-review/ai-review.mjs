@@ -42,8 +42,9 @@ const SCHEMA = {
 
 // ---------- 판정과 글 (테스트 대상) ----------
 
+// server/의 .md는 문서가 아니라 AI 지시문(prompts/)이다.
 export const isTarget = (file) =>
-  file === CONTRACTS || !(file.startsWith("docs/") || file.endsWith(".md"));
+  file === CONTRACTS || file.startsWith("server/") || !(file.startsWith("docs/") || file.endsWith(".md"));
 
 export const hasSecret = (s) =>
   /sk-ant-[\w-]{10}|gh[pousr]_\w{20}|github_pat_\w{20}|AKIA[0-9A-Z]{16}|AIza[\w-]{30}|PRIVATE KEY-----/.test(s);

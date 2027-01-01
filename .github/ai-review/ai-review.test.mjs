@@ -15,8 +15,14 @@ const finding = (severity, more = {}) => ({
 const reviewed = (...findings) => ({ kind: "reviewed", findings });
 const exists = () => true;
 
-test("코드, 워크플로, 계약 문서가 바뀌면 리뷰하고 그 밖의 문서만 바뀌면 건너뛴다", () => {
-  for (const f of ["server/a.py", "web/app/page.tsx", ".github/workflows/check.yml", "docs/업무_연결과_계약.md"]) {
+test("코드, AI 지시문, 워크플로, 계약 문서가 바뀌면 리뷰하고 그 밖의 문서만 바뀌면 건너뛴다", () => {
+  for (const f of [
+    "server/a.py",
+    "server/src/operis/agent/investigation/prompts/investigation.plan.md",
+    "web/app/page.tsx",
+    ".github/workflows/check.yml",
+    "docs/업무_연결과_계약.md",
+  ]) {
     assert.ok(isTarget(f), f);
   }
   for (const f of ["README.md", "AGENTS.md", "docs/tools/tools.md", "docs/evaluation/practice/practice_01.sql"]) {

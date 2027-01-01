@@ -101,7 +101,7 @@ Windows에서 전부터 쓰던 폴더는 처음 한 번 `web`에서 `npm run for
 
 ## AI 리뷰
 
-PR을 올리거나 새 커밋을 push하면 Claude가 [리뷰 기준](REVIEW.md)으로 읽고, 댓글 하나와 `ai-review` 상태를 남긴다. PR 작성자의 Claude 구독으로 실행한다. Draft와 문서만 바꾼 PR은 리뷰하지 않는다.
+PR을 올리거나 새 커밋을 push하면 Claude가 [리뷰 기준](REVIEW.md)으로 읽고, 댓글 하나와 `ai-review` 상태를 남긴다. PR 작성자의 Claude 구독으로 실행한다. Draft와 문서만 바꾼 PR은 리뷰하지 않는다. `server/` 안의 `.md`는 AI 지시문이므로 리뷰한다.
 
 **지금은 관찰 기간이라 결과가 병합을 막지 않는다.** PR 10개쯤을 본 뒤 팀이 정하면 P0, P1이 있거나 리뷰를 끝내지 못한 PR의 병합을 막는다.
 
