@@ -19,7 +19,8 @@ from operis.contracts.run_log import CallRecord
 
 logger = logging.getLogger(__name__)
 
-_CUSTOMER = re.compile(r"(?<![a-z0-9])cus-[a-z0-9]|customer_id", re.IGNORECASE)
+# JSON으로 바꾼 글에서는 줄바꿈이 \n이라 번호 앞에 n이 붙는다. 그래서 앞 글자는 보지 않는다.
+_CUSTOMER = re.compile(r"CUS-[A-Z0-9]|(?i:cus-(?:live-)?\d|customer_id)")
 
 
 class CustomerDataError(Exception):

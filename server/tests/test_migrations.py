@@ -237,3 +237,37 @@ def test_calls_are_saved_for_every_task_and_status(one_run: Connection) -> None:
         "select count(*) from experiment.calls where run_id = :run_id and response_body is null"
     )
     assert one_run.execute(unanswered, {"run_id": run_id}).scalar() == 31
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_characters_jsonb_refuses_do_not_lose_the_call(one_run: Connection) -> None:
+    run_id = one_run.execute(text("select max(run_id) from experiment.runs")).scalar_one()
+    conn = one_run.connection.driver_connection
+    assert isinstance(conn, psycopg.Connection)
+    record = CallRecord(
+        run_id=run_id,
+        seq_no=2,
+        step="write_result",
+        task="investigation",
+        model="gemini-3.6-flash",
+        prompt_name="investigation.plan",
+        prompt_version="v3",
+        tokens_in=None,
+        tokens_out=None,
+        latency_ms=0,
+        status="ok",
+        request_body={"context": ["글\0"]},
+        response_body={"answer": {"answer_text": "글\ud800", "역슬래시": "\\u0000"}},
+    )
+    save_call(conn, record)
+    saved = one_run.execute(
+        text(
+            "select request_body, response_body from experiment.calls where seq_no = 2"
+            " and run_id = :run_id"
+        ),
+        {"run_id": run_id},
+    ).one()
+    assert saved == (
+        {"context": ["글"]},
+        {"answer": {"answer_text": "글?", "역슬래시": "\\u0000"}},
+    )

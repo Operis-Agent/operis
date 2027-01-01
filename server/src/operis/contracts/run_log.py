@@ -1,14 +1,11 @@
 """계약 8. AI를 부를 때마다 남기는 한 줄(calls). 칸의 뜻은 docs/evaluation/run-log.md 1절."""
 
-from pydantic import ConfigDict, Field, JsonValue
+from pydantic import Field, JsonValue
 
-from operis.contracts.llm_call import CallStatus, Count, LlmTask, Text
-from operis.contracts.tool_result import _Contract
+from operis.contracts.llm_call import CallStatus, Count, LlmTask, Text, _NoInputInErrors
 
 
-class CallRecord(_Contract):
-    model_config = ConfigDict(hide_input_in_errors=True)
-
+class CallRecord(_NoInputInErrors):
     run_id: int
     seq_no: int = Field(ge=1)
     step: Text

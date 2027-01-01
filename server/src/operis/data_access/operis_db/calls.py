@@ -2,6 +2,7 @@
 
 import psycopg
 from psycopg.types.json import Jsonb
+from pydantic import JsonValue
 
 from operis.contracts.run_log import CallRecord
 
@@ -17,13 +18,26 @@ values
 
 
 def save_call(conn: psycopg.Connection, record: CallRecord) -> None:
-    """실행이 실패해도 기록은 남아야 하므로, 결과를 저장하는 트랜잭션과 묶지 않는다."""
+    """conn은 autocommit이어야 한다. 실행이 실패해 되돌려도 기록은 남아야 한다."""
     response = record.response_body
     conn.execute(
         _INSERT,
         record.model_dump()
         | {
-            "request_body": Jsonb(record.request_body),
-            "response_body": None if response is None else Jsonb(response),
+            "request_body": Jsonb(_storable(record.request_body)),
+            "response_body": None if response is None else Jsonb(_storable(response)),
         },
     )
+
+
+def _storable(value: JsonValue) -> JsonValue:
+    """jsonb가 받지 않는 글자(NUL, 짝이 없는 surrogate)를 바꿔 저장이 실패하지 않게 한다."""
+    match value:
+        case str():
+            return value.replace("\0", "").encode(errors="replace").decode()
+        case list():
+            return [_storable(each) for each in value]
+        case dict():
+            return {str(_storable(key)): _storable(each) for key, each in value.items()}
+        case _:
+            return value

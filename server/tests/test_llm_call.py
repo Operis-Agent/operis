@@ -3,12 +3,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from operis.agent.llm import prompts
 from operis.agent.llm.client import CustomerDataError, LlmClient
 from operis.agent.llm.rehearsal import Cut, FakeAnswer, FakeAnswers
-from operis.contracts.llm_call import LlmRequest, LlmResponse
+from operis.contracts.llm_call import LlmRequest, LlmResponse, ToolCall
 from operis.contracts.llm_call_fakes import (
     REQUEST_CHOOSE_SOURCE,
     RESPONSE_ANSWER,
@@ -89,9 +89,17 @@ def test_answer_and_status_must_agree(change: dict[str, Any]) -> None:
         LlmResponse.model_validate(RESPONSE | change)
 
 
-def test_invalid_request_error_hides_the_values() -> None:
+@pytest.mark.parametrize(
+    ("model", "values"),
+    [
+        (LlmRequest, REQUEST | {"context": "CUS-000001"}),
+        (LlmResponse, RESPONSE | {"answer": "CUS-000001"}),
+        (ToolCall, RESPONSE["tool_call"] | {"params": "CUS-000001"}),
+    ],
+)
+def test_errors_hide_the_values(model: type[BaseModel], values: dict[str, Any]) -> None:
     with pytest.raises(ValidationError) as caught:
-        LlmRequest.model_validate(REQUEST | {"context": "CUS-000001"})
+        model.model_validate(values)
     assert "CUS-000001" not in str(caught.value)
 
 
@@ -136,6 +144,9 @@ def test_missing_fake_is_an_error_and_not_a_real_call() -> None:
         "CUS-000001이 샀다",
         "고객CUS-LIVE-0001",
         "cus-000001",
+        "고객 목록\nCUS-000001",
+        "a\tCUS-LIVE-0001",
+        {"text": json.dumps("x\nCUS-000001")},
         {"rows": [{"customer_id": 7}]},
         {"text": '{"customer_id": 7}'},
     ],
@@ -155,7 +166,7 @@ def test_customer_records_are_never_sent(value: Any, caplog: pytest.LogCaptureFi
 
 
 def test_product_codes_are_not_customer_numbers() -> None:
-    request = REQUEST_CHOOSE_SOURCE.model_copy(update={"context": ["PRD-00163 FOCUS-1 니트"]})
+    request = REQUEST_CHOOSE_SOURCE.model_copy(update={"context": ["PRD-00163 focus-group 니트"]})
     LlmClient(12, lambda _: None, fakes=fakes(RESPONSE_ANSWER)).call(request)
 
 
