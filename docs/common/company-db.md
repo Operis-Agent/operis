@@ -73,7 +73,7 @@
   - **판단, 최종 결정, 기록:** 저장한 시각이 기준 시각과 **같거나 앞선** 줄만 읽는다. 기록과 초안은 `as_of_at`으로 본다. 시연에서는 기준 시각이 2.4 9시에 멈춰 있어, 앞선 줄만 읽으면 방금 저장한 최종 결정이 같은 화면에서 보이지 않는다. [제안] 2026.12.31 (issue 74)
   - 점검과 조사는 `run_at`과 `started_at`으로 거르지 않는다. 미리 한꺼번에 실행하면 두 칸에는 실행할 때의 기준 시각이 들어가기 때문이다.
 - **기준 시각에 맞춘 뷰는 9개다**(2026.12.28 덤프로 확인): `asof_campaigns`, `asof_promotion_status`, `asof_orders`, `asof_order_item_adjustments`, `asof_sales_day_coverage`, `asof_inventories`, `asof_inventory_daily_snapshots`, `asof_stockout_periods`, `asof_exposure_assignments`. 가격, 행사 상품, 할인율, 기획전에는 뷰가 없다.
-- `experiment.demo_as_of()`는 `experiment.demo_clock`에 행이 있어야 값을 준다. 받은 덤프에는 비어 있으므로 시연을 시작할 때 기준 시각을 먼저 넣는다.
+- `experiment.demo_as_of()`는 `experiment.demo_clock`에 행이 있어야 값을 준다. 받은 덤프 가운데 `posong_demo_offset`에는 흐르는 시계가 이미 들어 있고, 나머지는 비어 있다. 그래서 시연을 시작할 때 모든 DB의 기준 시각을 다시 맞춘다.
 - 장면마다의 기준 시각은 [시연](demo.md) 1절에 있다.
 
 ## 4. 빠진 자료
