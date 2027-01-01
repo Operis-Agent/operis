@@ -1,0 +1,119 @@
+name: ai-review
+
+# pull_request_target은 항상 main에 있는 이 파일과 스크립트로 돈다. PR이 리뷰 방법을 바꿀 수 없다.
+# 여기서 PR의 코드를 실행하면 토큰이 새므로, 설치나 테스트 같은 단계를 넣지 않는다.
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+concurrency:
+  # 같은 PR에 새 커밋이 오면 앞의 리뷰를 멈춘다. 댓글은 실행마다 이름이 달라 리뷰를 멈추지 않는다.
+  group: ai-review-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  review:
+    name: 리뷰
+    # 외부인의 포크에서 온 PR은 리뷰하지 않는다.
+    if: >-
+      github.event_name == 'pull_request_target' && !github.event.pull_request.draft
+      && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ai-review # main에서만 쓸 수 있는 리뷰용 토큰
+      deployment: false
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      result: ${{ steps.prepare.outputs.result || steps.review.outputs.result }}
+    env:
+      WORK: ${{ github.workspace }}/../ai-review
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: 대상인지 보고 자료 모으기
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ai-review/ai-review.mjs prepare
+
+      - name: Claude Code 설치
+        if: "!steps.prepare.outputs.result"
+        run: npm install --global @anthropic-ai/claude-code@2.1.358
+
+      - name: 리뷰
+        id: review
+        if: "!steps.prepare.outputs.result"
+        env:
+          # PR 작성자 본인의 토큰만 꺼낸다. 팀원이 늘면 한 줄을 더한다.
+          CLAUDE_CODE_OAUTH_TOKEN: >-
+            ${{ (github.event.pull_request.user.login == 'noohsss' && secrets.CLAUDE_TOKEN_NOOHSSS)
+            || (github.event.pull_request.user.login == 'Serin-srk' && secrets.CLAUDE_TOKEN_SERIN_SRK)
+            || (github.event.pull_request.user.login == 's100422' && secrets.CLAUDE_TOKEN_S100422)
+            || (github.event.pull_request.user.login == 'Xnarin' && secrets.CLAUDE_TOKEN_XNARIN)
+            || '' }}
+        run: node .github/ai-review/ai-review.mjs review
+
+  publish:
+    name: 결과 올리기
+    needs: review
+    if: always() && contains(fromJSON('["success", "failure"]'), needs.review.result)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/ai-review/ai-review.mjs publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.review.outputs.result }}
+
+  release:
+    name: 지적 해제
+    if: github.event.issue.pull_request && startsWith(github.event.comment.body, '/ai-review-ok')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node .github/ai-review/ai-review.mjs release
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  queue:
+    name: 병합 대기열은 통과
+    # PR에서 이미 리뷰했다. 대기열에서는 check만 다시 돌린다.
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - run: gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f context=ai-review -f state=success -f description="PR에서 이미 리뷰함" -f target_url="$RUN_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.merge_group.head_sha }}

@@ -9,12 +9,11 @@ from operis.data_access.metrics import Comparison
 from operis.data_access.posong.compared_rows import ComparedRow
 from operis.data_access.posong.experiment_days import ExperimentDay
 from operis.data_access.posong.products import Product
-from operis.data_access.tools._run import InvalidInput
+from operis.data_access.tools._run import MAX_PRODUCTS
 
 Unit = Literal["원", "회"]
 
 TOTAL, OTHERS = "total", "other_non_promo"
-_MAX_PRODUCTS = 10
 _MIN_CUSTOMERS = 5
 _DIGITS: dict[Unit, int] = {"원": 2, "회": 5}
 
@@ -26,25 +25,6 @@ LOW_COUNT = (
     "고객이 너무 적거나, 보여 주면 고객이 적은 다른 줄의 값을 알 수 있어 비웠습니다. "
     "기간이나 상품을 넓혀 다시 보거나, '미확인 · 고객 수 적음'으로 두세요."
 )
-
-
-def asked_days(
-    days: list[ExperimentDay], conditions: ProductConditions, subject: str
-) -> list[ExperimentDay]:
-    """실험 기간 가운데 물은 날. subject는 안내의 주어("결제액은")다."""
-    if not days:
-        raise ValueError("승인된 실험이 아닙니다.")
-    first, last = days[0].day, days[-1].day
-    if conditions.period_from < first or conditions.period_to > last:
-        raise InvalidInput(f"실험 기간인 {first}부터 {last}까지의 날짜로 다시 조회하세요.")
-    asked = [day for day in days if conditions.period_from <= day.day <= conditions.period_to]
-    if not asked[-1].closed:
-        closed = [day.day for day in days if day.closed]
-        raise InvalidInput(
-            f"{conditions.period_to}의 {subject} 아직 집계 중입니다. "
-            + (f"끝일을 {closed[-1]}까지로 넣어 다시 조회하세요." if closed else "")
-        )
-    return asked
 
 
 def pick_rows(
@@ -70,7 +50,7 @@ def pick_rows(
         (p for p in chosen if p.code not in low),
         key=lambda p: (compared[p.code].comparison.diff, p.code),
     )
-    shown = ranked[:_MAX_PRODUCTS]
+    shown = ranked[:MAX_PRODUCTS]
     # 합계에서 보이는 상품을 빼면 나머지의 값이 나온다. 그 고객이 적으면 상품을 하나 더 가린다.
     for arm in ("A", "B"):
         unseen = [p for p in chosen if p not in shown] + (others if OTHERS in low else [])
@@ -81,7 +61,7 @@ def pick_rows(
             low.add(extra.code)
 
     hidden = [p for p in chosen if p.code in low]
-    room = _MAX_PRODUCTS - len(shown)
+    room = MAX_PRODUCTS - len(shown)
     listed = shown + hidden[:room]
     keys = [top, *(p.code for p in listed), *([OTHERS] if others else [])]
 

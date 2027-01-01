@@ -1,6 +1,7 @@
 """도구가 함께 쓰는 것. 조건을 읽고, 조회하지 못하면 이유를 담은 결과를 준다(tools.md 2, 4절)."""
 
 import logging
+import re
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import get_args
@@ -16,9 +17,12 @@ from operis.contracts.tool_result import (
     ToolResult,
 )
 from operis.data_access.posong.connection import Scenario, read_posong
+from operis.data_access.posong.experiment_days import ExperimentDay
 from operis.data_access.posong.products import Product
 
 logger = logging.getLogger(__name__)
+
+MAX_PRODUCTS = 10  # 한 목록에 보여 주는 상품
 
 _NO_AS_OF = "기준 시각이 없어 지금은 어떤 자료도 조회할 수 없습니다."
 _DENIED = (
@@ -117,6 +121,9 @@ def _valid_conditions(
         given |= {str(detail["loc"][0]): None for detail in error.errors()}
     if isinstance(codes := given.get("product_codes"), list):
         given["product_codes"] = [code for code in codes if str(code).startswith("PRD-")]
+    # 사이즈는 M, FREE, 270처럼 짧다.
+    if not re.fullmatch(r"[A-Z0-9]{1,4}", str(given.get("size_code"))):
+        given["size_code"] = None
     return dict.fromkeys(ProductConditions.model_fields) | given
 
 
@@ -133,10 +140,12 @@ def _read_conditions(
     except ValidationError as error:
         names = dict.fromkeys(str(detail["loc"][0]) for detail in error.errors())
         paths = f"유입 경로는 {', '.join(get_args(EntryPath))} 가운데 하나, "
+        sizes = "사이즈는 M처럼 하나만, "
         raise InvalidInput(
             f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 "
             f"{', '.join(get_args(ProductGroup))} 가운데 하나, 상품 번호는 목록, "
-            f"{paths if 'entry_path' in allowed else ''}날짜는 2027-01-21처럼 넣으세요."
+            f"{paths if 'entry_path' in allowed else ''}"
+            f"{sizes if 'size_code' in allowed else ''}날짜는 2027-01-21처럼 넣으세요."
         ) from error
     if conditions.product_group is not None and conditions.product_codes is not None:
         raise InvalidInput("product_group과 product_codes 가운데 하나만 넣어 다시 조회하세요.")
@@ -153,6 +162,25 @@ def _read_conditions(
     return conditions.model_copy(
         update={"product_codes": list(dict.fromkeys(conditions.product_codes))}
     )
+
+
+def asked_days(
+    days: list[ExperimentDay], conditions: ProductConditions, subject: str
+) -> list[ExperimentDay]:
+    """실험 기간 가운데 물은 날. subject는 안내의 주어("결제액은")다."""
+    if not days:
+        raise ValueError("승인된 실험이 아닙니다.")
+    first, last = days[0].day, days[-1].day
+    if conditions.period_from < first or conditions.period_to > last:
+        raise InvalidInput(f"실험 기간인 {first}부터 {last}까지의 날짜로 다시 조회하세요.")
+    asked = [day for day in days if conditions.period_from <= day.day <= conditions.period_to]
+    if not asked[-1].closed:
+        closed = [day.day for day in days if day.closed]
+        raise InvalidInput(
+            f"{conditions.period_to}의 {subject} 아직 조회할 수 없습니다. "
+            + (f"끝일을 {closed[-1]}까지로 넣어 다시 조회하세요." if closed else "")
+        )
+    return asked
 
 
 def choose_products(products: list[Product], conditions: ProductConditions) -> list[Product]:
