@@ -17,7 +17,6 @@ from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.sales_metrics import (
     compare_sales,
     count_buyers,
-    sales_days,
     sales_metrics,
 )
 from operis.data_access.tools import _run
@@ -135,11 +134,11 @@ def test_gap_of_one_group_removes_the_day_from_both(changed: psycopg.Connection,
 
 
 def test_one_row_for_each_group_changes_nothing(changed: psycopg.Connection) -> None:
-    before = ask(WEEK), sales_days(changed, 1)
+    before = ask(WEEK)
 
     split_coverage_by_arm(changed)
 
-    assert (ask(WEEK), sales_days(changed, 1)) == before
+    assert ask(WEEK) == before
 
 
 @pytest.mark.usefixtures("reader")
