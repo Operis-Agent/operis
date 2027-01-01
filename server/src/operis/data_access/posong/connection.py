@@ -22,7 +22,9 @@ def read_posong(scenario: Scenario, as_of: datetime | None = None) -> Iterator[p
     if as_of is not None and as_of.tzinfo is None:
         raise ValueError("기준 시각에 시간대가 없습니다.")
 
-    with psycopg.connect(os.environ["AI_DB_URL"], dbname=f"posong_demo_{scenario}") as conn:
+    with psycopg.connect(
+        os.environ["AI_DB_URL"], dbname=f"posong_demo_{scenario}", connect_timeout=5
+    ) as conn:
         conn.read_only = True
         set_as_of(conn, as_of)
         yield conn
