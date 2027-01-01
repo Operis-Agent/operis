@@ -20,6 +20,7 @@ grant select on
     experiment.customer_events,
     experiment.demo_clock,
     experiment.experiment_products,
+    experiment.experiment_versions,
     experiment.experiments,
     experiment.home_slots,
     experiment.promotion_records,
