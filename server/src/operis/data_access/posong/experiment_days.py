@@ -3,6 +3,8 @@
 from datetime import date
 from typing import NamedTuple
 
+import psycopg
+
 from operis.contracts.tool_result import Gap
 
 # SQL의 from 뒤에 붙이면 d가 첫날부터 마지막 날까지 하루에 한 줄이다.
@@ -22,9 +24,19 @@ EXPERIMENT_DAYS = """(
 ) d
 """
 
+_STARTED_DAYS = (
+    "select d.day, d.starts_at <= experiment.clock() from " + EXPERIMENT_DAYS + "order by d.day"
+)
+
 
 class ExperimentDay(NamedTuple):
     day: date
-    closed: bool  # 물을 수 있는 날. 결제액과 조회는 마감한 뒤, 재고는 그날이 시작한 뒤다
+    closed: bool  # 물을 수 있는 날. 결제액과 조회는 마감한 뒤, 나머지는 그날이 시작한 뒤다
     counted: bool  # 그날의 값을 합계에 넣는다
     gaps: list[Gap]
+
+
+def started_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDay]:
+    """바로 기록되는 자료(재고, 행사)의 날짜. 마감을 기다리지 않고 시작한 날까지 본다."""
+    rows = conn.execute(_STARTED_DAYS, {"experiment_id": experiment_id}).fetchall()
+    return [ExperimentDay(day, started, True, []) for day, started in rows]

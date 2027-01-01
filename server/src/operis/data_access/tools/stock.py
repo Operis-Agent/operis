@@ -8,11 +8,11 @@ from pydantic import JsonValue
 
 from operis.contracts.tool_result import KST, ProductConditions, ResultRow, ToolResult
 from operis.data_access.posong.connection import Scenario
+from operis.data_access.posong.experiment_days import started_days
 from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.stock_records import (
     Option,
     Stockout,
-    stock_days,
     stock_options,
     stockouts_between,
 )
@@ -38,7 +38,7 @@ def stock(
 
     def read(conn: psycopg.Connection, conditions: ProductConditions) -> ToolResult:
         # 승인 전에는 상품 목록도 비어 있으므로, 승인됐는지를 보는 날짜를 먼저 읽는다.
-        asked_days(stock_days(conn, experiment_id), conditions, "재고는")
+        asked_days(started_days(conn, experiment_id), conditions, "재고는")
         chosen = choose_products(experiment_products(conn, experiment_id), conditions)
         ids = [p.id for p in chosen]
         options = stock_options(conn, ids)
