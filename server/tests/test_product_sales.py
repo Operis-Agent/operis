@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 import psycopg
 import pytest
+from conftest import split_coverage_by_arm
 from test_tool_result import check_compared_products, check_tool_result
 
 from operis.contracts.tool_result import KST, Gap, ProductConditions, ToolResult
@@ -112,6 +113,32 @@ def test_missing_assignment_hours_are_reported(changed: psycopg.Connection) -> N
     # 두 시간만 빠졌어도 그날의 결제액은 두 그룹에서 모두 뺀다.
     assert after.rows[0].values is not None and before.values is not None
     assert all(after.rows[0].values[k] < before.values[k] for k in before.values)  # type: ignore[operator]
+
+
+@pytest.mark.parametrize("arm", ["A", "B"])
+def test_gap_of_one_group_removes_the_day_from_both(changed: psycopg.Connection, arm: str) -> None:
+    split_coverage_by_arm(changed)
+    missing = (
+        "update experiment.collection_day_coverage set status = 'missing'"
+        " where stream = 'assignment' and coverage_date = '2027-01-26' and arm_code = any(%s)"
+    )
+    changed.execute(missing, [[arm]])
+    one_side = ask(WEEK)
+
+    changed.execute(missing, [["A", "B"]])
+    both = ask(WEEK)
+
+    assert [(g.from_.day, g.arm) for g in one_side.gaps or []] == [(26, arm)]
+    assert [(g.from_.day, g.arm) for g in both.gaps or []] == [(26, "both")]
+    assert one_side.rows == both.rows
+
+
+def test_one_row_for_each_group_changes_nothing(changed: psycopg.Connection) -> None:
+    before = ask(WEEK)
+
+    split_coverage_by_arm(changed)
+
+    assert ask(WEEK) == before
 
 
 @pytest.mark.usefixtures("reader")

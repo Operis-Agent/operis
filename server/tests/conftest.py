@@ -48,3 +48,17 @@ def changed(conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> psycop
 
     monkeypatch.setattr(_run, "read_posong", read_changed)
     return conn
+
+
+def split_coverage_by_arm(conn: psycopg.Connection) -> None:
+    """수집 기록을 그룹마다 한 줄로 나눈다(docs/infra-api/operis-database.md 3-1절)."""
+    conn.execute("""
+        alter table experiment.collection_day_coverage
+            drop constraint collection_day_coverage_pkey,
+            add column arm_code text not null default 'A';
+        insert into experiment.collection_day_coverage
+            (experiment_id, coverage_date, stream, status, gap_from, gap_to, note, checked_at,
+             arm_code)
+        select experiment_id, coverage_date, stream, status, gap_from, gap_to, note, checked_at, 'B'
+        from experiment.collection_day_coverage;
+    """)

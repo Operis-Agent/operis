@@ -6,9 +6,9 @@ from itertools import batched
 
 import psycopg
 
-from operis.contracts.tool_result import EntryPath, Gap
+from operis.contracts.tool_result import EntryPath
 from operis.data_access.posong.compared_rows import ComparedRow, compare_amounts
-from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS, ExperimentDay
+from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS, ExperimentDay, arm_gaps
 
 # 날마다 A, B 순서로 한 줄씩. 빠진 시각을 모르거나 수집을 확인한 기록이 없으면(known이 false)
 # 하루가 모두 빠진 것으로 본다. 수집 기록에 그룹 칸(arm_code)이 아직 없는 DB에서는
@@ -55,11 +55,8 @@ def view_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDa
     rows = conn.execute(_COVERAGE, {"experiment_id": experiment_id}).fetchall()
     for (day, closed, known_a, *gap_a), (_, _, known_b, *gap_b) in batched(rows, 2, strict=True):
         # 두 그룹이 똑같이 빠졌으면 남은 기록을 넣는다. 다르면 빠진 쪽만 덜 본 것처럼 보인다.
-        same = gap_a == gap_b
-        gaps = [Gap(from_=gap_a[0], to=gap_a[1], arm="both" if same else "A")] if gap_a[0] else []
-        if gap_b[0] and not same:
-            gaps.append(Gap(from_=gap_b[0], to=gap_b[1], arm="B"))
-        days.append(ExperimentDay(day, closed, same and known_a and known_b, gaps))
+        counted = gap_a == gap_b and known_a and known_b
+        days.append(ExperimentDay(day, closed, counted, arm_gaps(gap_a, gap_b)))
     return days
 
 
