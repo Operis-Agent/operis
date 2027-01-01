@@ -45,9 +45,32 @@ def run_tool(
     query_no: int,
     params: Mapping[str, JsonValue],
 ) -> ToolResult:
-    """read를 많아야 두 번 실행한다. 실패는 예외가 아니라 결과의 상태로 돌려준다.
+    """상품과 날짜로 좁히는 도구를 실행한다.
 
     allowed는 이 도구가 받는 조건의 이름이고, products_required면 상품을 골라야 조회한다.
+    """
+    return run_query(
+        lambda: _read_conditions(params, allowed, products_required),
+        read,
+        scenario=scenario,
+        as_of=as_of,
+        query_no=query_no,
+        failed_conditions=_valid_conditions(params, allowed),
+    )
+
+
+def run_query[C](
+    read_conditions: Callable[[], C],
+    read: Callable[[psycopg.Connection, C], ToolResult],
+    *,
+    scenario: Scenario,
+    as_of: datetime | None,
+    query_no: int,
+    failed_conditions: dict[str, JsonValue],
+) -> ToolResult:
+    """read를 많아야 두 번 실행한다. 실패는 예외가 아니라 결과의 상태로 돌려준다.
+
+    failed_conditions는 실패한 결과에 적을 조건이다.
     """
 
     def failed(status: QueryStatus, next_action: str) -> ToolResult:
@@ -57,7 +80,7 @@ def run_tool(
             rows=[],
             product_names=None,
             shared_by_both=None,
-            conditions=_valid_conditions(params, allowed),
+            conditions=failed_conditions,
             as_of=as_of,
             sources=[],
             gaps=None,
@@ -68,7 +91,7 @@ def run_tool(
         return failed("query_failed", _NO_AS_OF)
     for _ in range(2):
         try:
-            conditions = _read_conditions(params, allowed, products_required)
+            conditions = read_conditions()
             with read_posong(scenario, as_of) as conn:
                 # shortcut: 도구가 아니라 SQL 하나에 5초다. 넘기는 도구가 생기면 남은 시간을 나눈다.
                 conn.execute("set local statement_timeout = '5s'")
