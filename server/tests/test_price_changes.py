@@ -345,6 +345,13 @@ def test_experiment_not_approved_yet_is_a_failure() -> None:
     assert ask(WEEK, as_of=datetime(2027, 1, 19, 10, tzinfo=KST)).status == "query_failed"
 
 
+def test_reader_cannot_read_brand_share(conn: psycopg.Connection) -> None:
+    conn.execute("set local role operis_reader")
+
+    with pytest.raises(psycopg.errors.InsufficientPrivilege):
+        conn.execute("select brand_share_bps from marketing.promotion_terms")
+
+
 # 아래는 DB 없이 본다.
 
 
