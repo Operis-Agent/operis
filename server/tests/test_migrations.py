@@ -11,6 +11,9 @@ from sqlalchemy import Connection, create_engine, text
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.pool import NullPool
 
+from operis.contracts.llm_call import CallStatus, LlmTask
+from operis.contracts.run_log import CallRecord
+from operis.data_access.operis_db.calls import save_call
 from operis.data_access.posong.connection import Scenario
 
 CONFIG = Config(toml_file=Path(__file__).parents[1] / "pyproject.toml")
@@ -194,3 +197,43 @@ def test_append_only_tables_reject_changes(one_run: Connection, table: str, chan
 def test_reader_cannot_read_new_tables(migrated: Connection, table: str) -> None:
     query = "select has_table_privilege('operis_reader', :table, 'select')"
     assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is False
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_calls_are_saved_for_every_task_and_status(one_run: Connection) -> None:
+    run_id = one_run.execute(text("select max(run_id) from experiment.runs")).scalar_one()
+    conn = one_run.connection.driver_connection
+    assert isinstance(conn, psycopg.Connection)
+    kinds = [(task, status) for task in get_args(LlmTask) for status in get_args(CallStatus)]
+    records = [
+        CallRecord(
+            run_id=run_id,
+            seq_no=seq_no,
+            step="choose_source",
+            task=task,
+            model="gemini-3.6-flash",
+            prompt_name="investigation.plan",
+            prompt_version="v3",
+            tokens_in=None,
+            tokens_out=0,
+            latency_ms=2100,
+            status=status,
+            request_body={"prompt": "볼 자료를 고른다.", "context": []},
+            response_body={"answer": {"answer_text": "글"}} if status == "ok" else None,
+        )
+        for seq_no, (task, status) in enumerate(kinds, start=2)
+    ]
+    for record in records:
+        save_call(conn, record)
+
+    rows = one_run.execute(
+        text(
+            "select * from experiment.calls where run_id = :run_id and seq_no > 1 order by seq_no"
+        ),
+        {"run_id": run_id},
+    ).mappings()
+    assert [CallRecord.model_validate(dict(row)) for row in rows] == records
+    unanswered = text(
+        "select count(*) from experiment.calls where run_id = :run_id and response_body is null"
+    )
+    assert one_run.execute(unanswered, {"run_id": run_id}).scalar() == 31
