@@ -16,6 +16,7 @@ from operis.data_access.posong.connection import Scenario, read_posong, set_as_o
 from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.sales_metrics import (
     RowSales,
+    SalesDay,
     compare_rows,
     count_buyers,
     sales_metrics,
@@ -191,8 +192,14 @@ def test_wrong_input_says_how_to_fix_it(change: dict[str, Any], message: str) ->
 
 
 @pytest.mark.usefixtures("reader")
-def test_experiment_not_approved_yet_is_a_failure() -> None:
-    assert ask(WEEK, as_of=datetime(2027, 1, 19, 10, tzinfo=KST)).status == "query_failed"
+@pytest.mark.parametrize("group", [None, "promo", "comparison"])
+def test_experiment_not_approved_yet_is_a_failure(group: str | None) -> None:
+    before_approval = datetime(2027, 1, 19, 10, tzinfo=KST)
+
+    result = ask(WEEK | {"product_group": group}, as_of=before_approval)
+
+    # 승인 전에는 행사 상품 목록이 비어 있다. '상품이 없다'고 답하면 안 된다.
+    assert result.status == "query_failed"
 
 
 @pytest.mark.usefixtures("reader")
@@ -264,6 +271,8 @@ def test_customer_number_is_not_echoed(
 ) -> None:
     monkeypatch.setattr(_run, "read_posong", MagicMock())
     monkeypatch.setattr(sales_tool, "experiment_products", lambda *_: [])
+    days = [SalesDay(date(2027, 1, day), True, True, AS_OF, AS_OF) for day in range(21, 28)]
+    monkeypatch.setattr(sales_tool, "sales_days", lambda *_: days)
 
     result = ask(WEEK | change)
 

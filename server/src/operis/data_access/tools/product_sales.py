@@ -44,9 +44,10 @@ def product_sales(
     """params는 AI가 넣은 조건이고, 나머지는 코드가 넣는다. 실패해도 예외를 내지 않는다."""
 
     def read(conn: psycopg.Connection, conditions: ProductConditions) -> ToolResult:
+        # 승인 전에는 상품 목록도 비어 있으므로, 승인됐는지를 보는 날짜를 먼저 읽는다.
+        days = _asked_days(sales_days(conn, experiment_id), conditions)
         products = experiment_products(conn, experiment_id)
         chosen = choose_products(products, conditions)
-        days = _asked_days(sales_days(conn, experiment_id), conditions)
         dates = [day.day for day in days if day.usable]
 
         if dates:
