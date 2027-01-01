@@ -138,3 +138,5 @@ PR을 올리거나 새 커밋을 push하면 Claude가 [리뷰 기준](REVIEW.md)
 화면은 Vercel에 배포한다. Root Directory를 `web`으로 지정하고, API 주소가 생기면 환경 변수 `API_ORIGIN`에 넣는다. API, worker, 쇼핑몰은 AWS EC2 한 대에서 Docker Compose로 띄운다. 자세한 것은 [배포](docs/infra-api/deployment.md)에 있다.
 
 비밀번호, API 키, posong 데이터는 커밋하지 않는다.
+
+<!-- AI 리뷰 시험: 문서만 바꾼 PR -->
