@@ -5,7 +5,7 @@
 select format('create role operis_reader login password %L', :'password')
 where not exists (select from pg_roles where rolname = 'operis_reader') \gexec
 
-grant usage on schema catalog, experiment to operis_reader;
+grant usage on schema catalog, experiment, marketing to operis_reader;
 grant select on
     catalog.products,
     catalog.skus,
@@ -18,5 +18,9 @@ grant select on
     experiment.collection_day_coverage,
     experiment.customer_events,
     experiment.demo_clock,
-    experiment.experiment_products
+    experiment.experiment_products,
+    experiment.experiments,
+    marketing.promotion_products,
+    marketing.promotion_status_periods,
+    marketing.promotions
 to operis_reader;

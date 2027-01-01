@@ -1,7 +1,9 @@
-"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 네 개와, 품절이 있는 조회 하나다.
+"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 다섯 개와, 품절이 있는 조회, 겹친 행사가
+있는 조회다.
 
 값은 시연 DB(posong_demo_offset)의 1.21~1.27을 기준 시각 1.28 7시로 계산한 것이라 진짜 도구도
 같은 값을 내야 한다. 품절이 있는 조회는 posong_demo_wobble의 1.21~1.26을 1.27 7시로 계산했다.
+겹친 행사는 시연 DB에 없어 연습 문제 06(docs/evaluation/practice/practice_06.sql)의 것을 썼다.
 조회 번호는 model_copy(update={"query_no": 5})로 바꿔 쓴다.
 """
 
@@ -36,14 +38,19 @@ _NAMES = {
     "PRD-00009": "하프돔 오버핏 후디",
     "PRD-00012": "오크앤로우 다운 롱패딩",
     "PRD-00015": "디어맨션 롱패딩+패딩 베스트 세트",
+    "PRD-00031": "스텝모어 첼시 부츠",
     "PRD-00036": "타일러웍스 메리노 터틀넥 니트",
     "PRD-00048": "시에나로 케이블 풀오버 니트",
     "PRD-00056": "레이어드온 케이블 풀오버 니트",
+    "PRD-00070": "솔트앤솔 첼시 부츠",
     "PRD-00092": "루프탄 캐시미어 블렌드 가디건",
     "PRD-00097": "헨더필드 메리노 터틀넥 니트",
     "PRD-00119": "플로앤 케이블 풀오버 니트",
     "PRD-00124": "누벨리에 케이블 풀오버 니트",
+    "PRD-00135": "워크어라운드 첼시 부츠",
+    "PRD-00145": "그라운드업 첼시 부츠",
     "PRD-00163": "디어맨션 메리노 터틀넥 니트",
+    "PRD-00171": "미드나잇런 첼시 부츠",
 }
 
 
@@ -259,4 +266,64 @@ STOCK_SOLD_OUT = _stock(
         _stock_row("PRD-00006", {"L": 81, "M": 82, "XL": 52}, []),
         _stock_row("PRD-00008", {"L": 85, "M": 83, "XL": 80}, []),
     ],
+)
+
+
+def _other_promotions(
+    query_no: int,
+    period_to: date,
+    as_of: datetime,
+    rows: list[ResultRow],
+    product_codes: list[str],
+    next_action: str | None,
+) -> ToolResult:
+    return ToolResult(
+        query_no=query_no,
+        status="ok",
+        rows=rows,
+        product_names={code: _NAMES[code] for code in product_codes},
+        shared_by_both=True,
+        conditions=ProductConditions(
+            product_group="non_promo", period_from=_FROM, period_to=period_to, product_count=174
+        ).model_dump(mode="json"),
+        as_of=as_of,
+        sources=[
+            "marketing.promotions",
+            "marketing.promotion_products",
+            "marketing.promotion_status_periods",
+        ],
+        gaps=None,
+        next_action=next_action,
+    )
+
+
+# 다른 행사, 비행사 상품. 겹친 행사가 없다
+OTHER_PROMOTIONS_NONE = _other_promotions(
+    5, _TO, _AS_OF, [], [], "고른 상품 174개는 이 기간에 다른 행사에 들지 않았습니다."
+)
+
+_BOOTS = ["PRD-00031", "PRD-00070", "PRD-00135", "PRD-00145", "PRD-00171"]
+
+# 다른 행사, 연습 문제 06의 비행사 상품. 부츠 5개가 1.28부터 다른 행사에 들었다
+OTHER_PROMOTIONS_BOOTS = _other_promotions(
+    1,
+    date(2027, 1, 31),
+    datetime(2027, 2, 1, 7, tzinfo=KST),
+    [
+        ResultRow(
+            row_key="PRM-PRACTICE-06",
+            status="ok",
+            values={
+                "promotion_name": "겨울 신발 모아 보기",
+                "starts_at": "2027-01-28T00:00:00+09:00",
+                "ends_at": "2027-02-04T00:00:00+09:00",
+                "product_codes": [*_BOOTS],
+            },
+            unit=None,
+            diff=None,
+            verdict=None,
+        )
+    ],
+    _BOOTS,
+    None,
 )

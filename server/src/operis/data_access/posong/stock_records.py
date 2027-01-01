@@ -5,10 +5,6 @@ from typing import NamedTuple
 
 import psycopg
 
-from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS, ExperimentDay
-
-_DAYS = "select d.day, d.starts_at <= experiment.clock() from " + EXPERIMENT_DAYS + "order by d.day"
-
 _OPTIONS = """
 select s.product_id, s.size_code, i.available_quantity
 from catalog.skus s
@@ -40,12 +36,6 @@ class Stockout(NamedTuple):
     size: str
     started_at: datetime
     ended_at: datetime | None  # None이면 기준 시각에 아직 품절이다
-
-
-def stock_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDay]:
-    """실험 기간의 날짜. 재고는 바로 기록되므로 마감을 기다리지 않고 시작한 날까지 본다."""
-    rows = conn.execute(_DAYS, {"experiment_id": experiment_id}).fetchall()
-    return [ExperimentDay(day, started, True, []) for day, started in rows]
 
 
 def stock_options(conn: psycopg.Connection, product_ids: list[int]) -> list[Option]:
