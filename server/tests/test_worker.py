@@ -1,6 +1,7 @@
 """worker가 상황별 DB의 queue를 처리하는지 본다. 시연 DB 대신 빈 DB 다섯 개를 만들어 쓴다."""
 
 import asyncio
+import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import get_args
@@ -19,6 +20,8 @@ SCENARIOS: tuple[Scenario, ...] = get_args(Scenario)
 _DB_NAME = "operis_test_queue_{}"
 _QUEUE_SQL = Path(queue.__file__).with_name("migrations") / "versions" / "0003_queue.sql"
 
+FAILING = "CUS-000001은 왜 안 샀어?"
+
 Log = list[tuple[str, Scenario, str]]
 
 
@@ -34,6 +37,8 @@ def log(db_url: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[Log]:
         async def work(label: str) -> None:
             log.append(("start", scenario, label))
             await asyncio.sleep(0.3)
+            if label == FAILING:
+                raise RuntimeError("가짜 작업이 실패함")
             log.append(("end", scenario, label))
 
     monkeypatch.setattr(run, "add_tasks", add_tasks)
@@ -110,6 +115,23 @@ def test_check_queue_runs_without_ai_worker(log: Log) -> None:
     put("offset", "check", "점검")
     work_until("check", lambda: len(log) == 2)
     assert statuses("offset") == [("조사", "todo"), ("점검", "succeeded")]
+
+
+def test_job_values_are_not_logged(
+    log: Log, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root, library = logging.getLogger(), logging.getLogger("procrastinate")
+    monkeypatch.setattr(root, "handlers", [])
+    monkeypatch.setattr(root, "level", root.level)
+    monkeypatch.setattr(library, "level", library.level)
+    run.set_up_logging()
+    put("offset", "ai", "그냥 질문", FAILING)
+    work_until("ai", lambda: len(log) == 3)
+    assert statuses("offset") == [("그냥 질문", "succeeded"), (FAILING, "failed")]
+    written = capsys.readouterr().err
+    assert "작업 work[2]: job_error" in written
+    assert "가짜 작업이 실패함" in written
+    assert "질문" not in written and "CUS-" not in written
 
 
 def test_worker_fails_when_a_database_is_gone(log: Log, db_url: str) -> None:

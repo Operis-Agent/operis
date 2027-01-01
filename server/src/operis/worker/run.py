@@ -50,6 +50,27 @@ async def _watch(queue: QueueName, scenario: Scenario) -> None:
     raise RuntimeError(f"posong_demo_{scenario}의 {queue} queue를 더 지켜볼 수 없습니다.")
 
 
+def set_up_logging() -> None:
+    """라이브러리가 작업에 넣은 값(마케터의 질문 등)을 로그에 적지 않게 한다."""
+    handler = logging.StreamHandler()
+    handler.addFilter(_hide_job_values)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=[handler],
+    )
+    # 작업을 시작하고 끝낼 때마다 INFO로 넣은 값과 결과를 모두 적는다.
+    logging.getLogger("procrastinate").setLevel(logging.WARNING)
+
+
+def _hide_job_values(record: logging.LogRecord) -> bool:
+    # 실패한 작업은 남기되 이름과 번호만 적는다. job은 라이브러리가 로그에 붙인 값이다.
+    if record.name.startswith("procrastinate") and (job := getattr(record, "job", None)):
+        record.msg = f"작업 {job['task_name']}[{job['id']}]: {getattr(record, 'action', '')}"
+        record.args = None
+    return True
+
+
 def main(queue: QueueName) -> None:
     async def run() -> None:
         task = asyncio.current_task()
