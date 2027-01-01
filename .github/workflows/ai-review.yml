@@ -2,6 +2,7 @@ name: ai-review
 
 # pull_request_target은 항상 main에 있는 이 파일과 스크립트로 돈다. PR이 리뷰 방법을 바꿀 수 없다.
 # 여기서 PR의 코드를 실행하면 토큰이 새므로, 설치나 테스트 같은 단계를 넣지 않는다.
+# 공개 저장소에서는 GitHub가 이 이벤트를 막으므로 Settings의 Actions > Policies에서 이 파일에만 허용했다. 이벤트나 파일 이름을 바꾸면 정책도 고친다.
 on:
   pull_request_target:
     branches: [main]
