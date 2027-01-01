@@ -60,4 +60,5 @@ def compare(a: GroupSums, b: GroupSums) -> Comparison | None:
 
 
 def _variance(group: GroupSums, mean: Fraction) -> Fraction:
-    return (Fraction(group.s2) - group.n * mean**2) / group.n
+    # 합과 제곱합만으로 구하는 표본 분산이다.
+    return (Fraction(group.s2) - group.n * mean**2) / (group.n - 1)
