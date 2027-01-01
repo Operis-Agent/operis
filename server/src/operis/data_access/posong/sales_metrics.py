@@ -7,6 +7,7 @@ from typing import Literal, NamedTuple, get_args
 import psycopg
 
 from operis.data_access.metrics import Comparison, GroupSums, compare
+from operis.data_access.posong.compared_rows import ComparedRow, compare_amounts
 
 Metric = Literal["promo", "nonpromo", "total"]
 Scope = Literal["day", "cumulative"]
@@ -62,33 +63,13 @@ where a.experiment_id = %(experiment_id)s
 group by m.metric, a.arm_code
 """
 
-# 줄마다 정한 상품 묶음을 고객별로 먼저 더한다. 한 고객이 여러 상품을 사도 합계 줄에서는 한 명이다.
-_ROW_SUMS = """
-with spent as materialized (
-    select arm_code, customer_id, product_id, sum(net_amount) as amount
-    from experiment.assigned_order_items
-    where experiment_id = %(experiment_id)s
-      and sales_date = any(%(dates)s)
-      and product_id = any(%(product_ids)s)
-    group by arm_code, customer_id, product_id
-), row_spent as (
-    select r.row_key, s.arm_code, s.customer_id, sum(s.amount) as amount
-    from unnest(%(row_keys)s::text[], %(product_ids)s::bigint[]) r (row_key, product_id)
-    join spent s using (product_id)
-    group by r.row_key, s.arm_code, s.customer_id
-), assigned as (
-    select arm_code, count(*) as n
-    from experiment.assignments
-    where experiment_id = %(experiment_id)s
-      and assigned_at < (%(day)s + 1)::timestamp at time zone 'Asia/Seoul'
-    group by arm_code
-)
-select k.row_key, a.arm_code, a.n, count(r.customer_id),
-       coalesce(sum(r.amount), 0), coalesce(sum(r.amount * r.amount), 0)
-from (select distinct unnest(%(row_keys)s::text[]) as row_key) k
-cross join assigned a
-left join row_spent r on r.row_key = k.row_key and r.arm_code = a.arm_code
-group by k.row_key, a.arm_code, a.n
+_SPENT = """
+select arm_code, customer_id, product_id::text as part, sum(net_amount) as amount
+from experiment.assigned_order_items
+where experiment_id = %(experiment_id)s
+  and sales_date = any(%(dates)s)
+  and product_id = any(%(product_ids)s)
+group by arm_code, customer_id, product_id
 """
 
 _BUYERS = """
@@ -107,12 +88,6 @@ class SalesDay(NamedTuple):
     closed: bool  # 마감 시각이 지났다
     gap_from: datetime  # gap_from과 gap_to는 usable이 아닌 날에만 본다
     gap_to: datetime
-
-
-@dataclass(frozen=True)
-class RowSales:
-    comparison: Comparison
-    buyers: dict[str, int]  # 그룹마다 산 고객 수. 모두 환불한 고객도 센다.
 
 
 @dataclass(frozen=True)
@@ -170,29 +145,16 @@ def compare_rows(
     dates: list[date],
     day: date,
     products_by_row: dict[str, list[int]],
-) -> dict[str, RowSales]:
+) -> dict[str, ComparedRow]:
     """줄마다 묶은 상품의 결제액을 비교한다. dates의 금액을 day까지 배정된 고객 수로 나눈다."""
-    pairs = [(key, product) for key, products in products_by_row.items() for product in products]
-    rows = conn.execute(
-        _ROW_SUMS,
-        {
-            "experiment_id": experiment_id,
-            "dates": dates,
-            "day": day,
-            "row_keys": [key for key, _ in pairs],
-            "product_ids": [product for _, product in pairs],
-        },
-    ).fetchall()
-    sums = {(key, arm): GroupSums(n, s1, s2) for key, arm, n, _, s1, s2 in rows}
-    buyers = {(key, arm): count for key, arm, _, count, _, _ in rows}
-    empty = GroupSums(0, 0, 0)
-    result: dict[str, RowSales] = {}
-    for key in products_by_row:
-        comparison = compare(sums.get((key, "A"), empty), sums.get((key, "B"), empty))
-        if comparison is None:
-            raise ValueError(f"고객이 배정되지 않은 그룹이 있습니다: {day}")
-        result[key] = RowSales(comparison, {arm: buyers[key, arm] for arm in ("A", "B")})
-    return result
+    return compare_amounts(
+        conn,
+        _SPENT,
+        {"dates": dates, "product_ids": [id for ids in products_by_row.values() for id in ids]},
+        experiment_id,
+        day,
+        {key: [str(id) for id in ids] for key, ids in products_by_row.items()},
+    )
 
 
 def count_buyers(

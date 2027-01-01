@@ -1,21 +1,18 @@
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import date, datetime
 from typing import Any
 from unittest.mock import MagicMock
 
 import psycopg
 import pytest
-from psycopg.conninfo import make_conninfo
 from test_tool_result import check_compared_products, check_tool_result
 
 from operis.contracts.tool_result import KST, Gap, ProductConditions, ToolResult
 from operis.contracts.tool_result_fakes import PRODUCT_SALES_COMPARISON, PRODUCT_SALES_NON_PROMO
 from operis.data_access.metrics import Comparison
+from operis.data_access.posong.compared_rows import ComparedRow
 from operis.data_access.posong.connection import Scenario, read_posong, set_as_of
 from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.sales_metrics import (
-    RowSales,
     SalesDay,
     compare_rows,
     count_buyers,
@@ -23,30 +20,12 @@ from operis.data_access.posong.sales_metrics import (
 )
 from operis.data_access.tools import _run
 from operis.data_access.tools import product_sales as sales_tool
-from operis.data_access.tools.product_sales import pick_rows, product_sales
+from operis.data_access.tools._compare import pick_rows
+from operis.data_access.tools.product_sales import product_sales
 
 AS_OF = datetime(2027, 1, 28, 7, tzinfo=KST)
 WEEK: dict[str, Any] = {"period_from": "2027-01-21", "period_to": "2027-01-27"}
 KNITS = [row.row_key for row in PRODUCT_SALES_COMPARISON.rows[1:]]
-
-
-@pytest.fixture
-def reader(db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
-    """도구가 읽기 전용 계정으로 시연 DB를 읽게 한다."""
-    monkeypatch.setenv("AI_DB_URL", make_conninfo(db_url, options="-c role=operis_reader"))
-
-
-@pytest.fixture
-def changed(conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> psycopg.Connection:
-    """도구가 이 연결로 읽게 한다. 여기서 바꾼 것은 끝나면 되돌린다."""
-
-    @contextmanager
-    def read_changed(_: Scenario, as_of: datetime) -> Iterator[psycopg.Connection]:
-        set_as_of(conn, as_of)
-        yield conn
-
-    monkeypatch.setattr(_run, "read_posong", read_changed)
-    return conn
 
 
 def ask(
@@ -224,7 +203,7 @@ def test_customer_of_two_products_is_counted_once(changed: psycopg.Connection) -
 
     row = compare_rows(changed, 1, dates, dates[-1], {"total": ids})["total"]
 
-    assert count_buyers(changed, 1, dates, ids) == row.buyers
+    assert count_buyers(changed, 1, dates, ids) == row.customers
 
 
 # 아래는 DB 없이 본다.
@@ -327,7 +306,7 @@ def picked(
 ) -> tuple[list[tuple[str, str]], str | None, list[list[str]]]:
     """줄마다 산 고객 수(A, B)를 받아 줄과 안내를 돌려준다. 차이는 적은 순서대로 커진다."""
     sales = {
-        key: RowSales(Comparison(0, 0, diff), {"A": a, "B": b})
+        key: ComparedRow(Comparison(0, 0, diff), {"A": a, "B": b})
         for diff, (key, (a, b)) in enumerate(buyers.items())
     }
     codes = [key for key in buyers if key.startswith("PRD-")]
@@ -339,7 +318,7 @@ def picked(
 
     chosen = [Product(i, code, code, None) for i, code in enumerate(codes)]
     rest = [Product(99, "나머지", "나머지", None)] if others else []
-    rows, guide = pick_rows(chosen, rest, sales, count)
+    rows, guide = pick_rows(chosen, rest, sales, count, top="total", unit="원")
     return [(row.row_key, row.status) for row in rows], guide, counted
 
 

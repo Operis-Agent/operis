@@ -9,6 +9,7 @@ import psycopg
 from pydantic import JsonValue, ValidationError
 
 from operis.contracts.tool_result import (
+    EntryPath,
     ProductConditions,
     ProductGroup,
     QueryStatus,
@@ -110,7 +111,12 @@ def _read_conditions(
         raise InvalidInput(
             f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 "
             f"{', '.join(get_args(ProductGroup))} 가운데 하나, 상품 번호는 목록, "
-            "날짜는 2027-01-21처럼 넣으세요."
+            + (
+                f"유입 경로는 {', '.join(get_args(EntryPath))} 가운데 하나, "
+                if "entry_path" in allowed
+                else ""
+            )
+            + "날짜는 2027-01-21처럼 넣으세요."
         ) from error
     if conditions.product_group is not None and conditions.product_codes is not None:
         raise InvalidInput("product_group과 product_codes 가운데 하나만 넣어 다시 조회하세요.")
