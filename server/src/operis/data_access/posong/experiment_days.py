@@ -1,7 +1,7 @@
 """실험 기간의 날짜. 마감은 asof_sales_day_coverage와 같은 다음 날 오전 6시다."""
 
 from datetime import date
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import psycopg
 
@@ -34,6 +34,15 @@ class ExperimentDay(NamedTuple):
     closed: bool  # 물을 수 있는 날. 결제액과 조회는 마감한 뒤, 나머지는 그날이 시작한 뒤다
     counted: bool  # 그날의 값을 합계에 넣는다
     gaps: list[Gap]
+
+
+def arm_gaps(gap_a: list[Any], gap_b: list[Any]) -> list[Gap]:
+    """A와 B에서 빠진 시간(시작과 끝, 없으면 None). 똑같이 빠졌으면 both 하나로 합친다."""
+    same = gap_a == gap_b
+    gaps = [Gap(from_=gap_a[0], to=gap_a[1], arm="both" if same else "A")] if gap_a[0] else []
+    if gap_b[0] and not same:
+        gaps.append(Gap(from_=gap_b[0], to=gap_b[1], arm="B"))
+    return gaps
 
 
 def started_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDay]:
