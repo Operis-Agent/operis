@@ -6,6 +6,8 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic",
     "fastapi",
+    "jsonschema",
+    "langchain-google-genai>=4.6.1",
     "langgraph",
     "psycopg[binary]",
     "sqlalchemy",
@@ -19,6 +21,7 @@ dev = [
     "pyright",
     "pytest",
     "ruff",
+    "types-jsonschema",
 ]
 
 [build-system]
@@ -52,7 +55,13 @@ include_external_packages = true
 name = "api는 agent, worker, ingestion과 LLM을 부르지 않는다"
 type = "forbidden"
 source_modules = ["operis.api"]
-forbidden_modules = ["operis.agent", "operis.worker", "operis.ingestion", "langgraph"]
+forbidden_modules = [
+    "operis.agent",
+    "operis.worker",
+    "operis.ingestion",
+    "langgraph",
+    "langchain_google_genai",
+]
 
 [[tool.importlinter.contracts]]
 name = "worker는 api와 ingestion을 부르지 않는다"
@@ -112,6 +121,7 @@ forbidden_modules = [
     "operis.ingestion",
     "operis.data_access",
     "langgraph",
+    "langchain_google_genai",
     "psycopg",
     "sqlalchemy",
 ]
