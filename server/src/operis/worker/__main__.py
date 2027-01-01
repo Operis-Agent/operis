@@ -1,14 +1,11 @@
+import logging
 import sys
 
-WORKERS = ("check", "ai")
-
-
-def main() -> None:
-    if len(sys.argv) != 2 or sys.argv[1] not in WORKERS:
-        sys.exit("사용법: python -m operis.worker check 또는 ai")
-    # queue 라이브러리를 정한 뒤 작업을 꺼내 실행하는 코드로 바꾼다.
-    sys.exit(f"{sys.argv[1]} worker의 queue가 아직 연결되지 않았습니다.")
-
+from operis.worker.run import main
 
 if __name__ == "__main__":
-    main()
+    queue = sys.argv[1] if len(sys.argv) == 2 else ""
+    if queue not in ("check", "ai"):
+        sys.exit("사용법: python -m operis.worker check 또는 ai")
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    main(queue)
