@@ -2,34 +2,38 @@
 
 from dataclasses import dataclass
 from datetime import date
+from itertools import batched
 from typing import Literal, get_args
 
 import psycopg
 
-from operis.contracts.tool_result import Gap
 from operis.data_access.metrics import Comparison, GroupSums, compare
 from operis.data_access.posong.compared_rows import ComparedRow, compare_amounts
-from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS, ExperimentDay
+from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS, ExperimentDay, arm_gaps
 
 Metric = Literal["promo", "nonpromo", "total"]
 Scope = Literal["day", "cumulative"]
 
 # 마감 시각까지 마감하지 못한 날(is_closed)은 주문이나 환불이 덜 들어온 것이라 빠진 날로 본다.
+# 날마다 A, B 순서로 한 줄씩이다. 그룹 칸이 없는 DB에서는 한 줄이 두 그룹의 것이다(view_metrics.py).
 _COVERAGE = (
     """
-select d.day, d.is_over, coalesce(s.is_closed and c.status = 'complete', false),
-       coalesce(case when s.is_closed then c.gap_from end, d.starts_at),
-       coalesce(case when s.is_closed then c.gap_to end, d.ends_at)
+select d.day, d.is_over,
+       case when c.status = 'complete' then null else coalesce(c.gap_from, d.starts_at) end,
+       case when c.status = 'complete' then null else coalesce(c.gap_to, d.ends_at) end
 from """
     + EXPERIMENT_DAYS
     + """
+cross join (values ('A'), ('B')) g (arm)
 left join experiment.asof_sales_day_coverage s on s.sales_date = d.day
 left join experiment.collection_day_coverage c
-    on c.experiment_id = d.experiment_id
+    on s.is_closed
+    and c.experiment_id = d.experiment_id
     and c.coverage_date = d.day
     and c.stream = 'assignment'
     and c.checked_at <= experiment.clock()
-order by 1
+    and coalesce(to_jsonb(c) ->> 'arm_code', g.arm) = g.arm
+order by 1, g.arm
 """
 )
 
@@ -88,13 +92,13 @@ class SalesMetrics:
 
 def sales_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDay]:
     """실험 기간의 날마다 주문과 배정 기록이 빠진 시간. 승인된 실험이 아니면 빈 목록이다."""
+    days: list[ExperimentDay] = []
     rows = conn.execute(_COVERAGE, {"experiment_id": experiment_id}).fetchall()
-    return [
-        ExperimentDay(
-            day, closed, complete, [] if complete else [Gap(from_=start, to=end, arm="both")]
-        )
-        for day, closed, complete, start, end in rows
-    ]
+    for (day, closed, *gap_a), (_, _, *gap_b) in batched(rows, 2, strict=True):
+        gaps = arm_gaps(gap_a, gap_b)
+        # 한 그룹만 빠져도 그날의 결제액은 두 그룹에서 모두 뺀다.
+        days.append(ExperimentDay(day, closed, not gaps, gaps))
+    return days
 
 
 def sales_metrics(conn: psycopg.Connection, experiment_id: int, day: date) -> SalesMetrics:

@@ -1,9 +1,10 @@
-"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 다섯 개와, 품절이 있는 조회, 겹친 행사가
-있는 조회다.
+"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 여섯 개와, 품절이 있는 조회, 겹친 행사가
+있는 조회, 가격이나 할인이 바뀐 조회 두 개다.
 
 값은 시연 DB(posong_demo_offset)의 1.21~1.27을 기준 시각 1.28 7시로 계산한 것이라 진짜 도구도
 같은 값을 내야 한다. 품절이 있는 조회는 posong_demo_wobble의 1.21~1.26을 1.27 7시로 계산했다.
-겹친 행사는 시연 DB에 없어 연습 문제 06(docs/evaluation/practice/practice_06.sql)의 것을 썼다.
+겹친 행사와 가격이 오른 상품은 시연 DB에 없어 연습 문제 06과 13(docs/evaluation/practice)의 것을
+썼다.
 조회 번호는 model_copy(update={"query_no": 5})로 바꿔 쓴다.
 """
 
@@ -16,6 +17,7 @@ from operis.contracts.tool_result import (
     Diff,
     Gap,
     ProductConditions,
+    ProductGroup,
     ResultRow,
     ToolResult,
     Verdict,
@@ -45,10 +47,15 @@ _NAMES = {
     "PRD-00070": "솔트앤솔 첼시 부츠",
     "PRD-00092": "루프탄 캐시미어 블렌드 가디건",
     "PRD-00097": "헨더필드 메리노 터틀넥 니트",
+    "PRD-00102": "코튼무드 캐시미어 블렌드 가디건",
+    "PRD-00110": "스틸웨이브 메리노 터틀넥 니트",
+    "PRD-00112": "보네르 캐시미어 블렌드 가디건",
+    "PRD-00117": "하루결 케이블 풀오버 니트",
     "PRD-00119": "플로앤 케이블 풀오버 니트",
     "PRD-00124": "누벨리에 케이블 풀오버 니트",
     "PRD-00135": "워크어라운드 첼시 부츠",
     "PRD-00145": "그라운드업 첼시 부츠",
+    "PRD-00159": "노던레인 메리노 터틀넥 니트",
     "PRD-00163": "디어맨션 메리노 터틀넥 니트",
     "PRD-00171": "미드나잇런 첼시 부츠",
 }
@@ -325,5 +332,128 @@ OTHER_PROMOTIONS_BOOTS = _other_promotions(
         )
     ],
     _BOOTS,
+    None,
+)
+
+
+def _price_changes(
+    query_no: int,
+    product_group: ProductGroup,
+    product_count: int,
+    rows: list[ResultRow],
+    next_action: str | None,
+) -> ToolResult:
+    return ToolResult(
+        query_no=query_no,
+        status="ok",
+        rows=rows,
+        product_names=_names(rows),
+        shared_by_both=True,
+        conditions=ProductConditions(
+            product_group=product_group,
+            period_from=_FROM,
+            period_to=_TO,
+            product_count=product_count,
+        ).model_dump(mode="json"),
+        as_of=_AS_OF,
+        sources=[
+            "catalog.sku_prices",
+            "catalog.skus",
+            "marketing.promotion_terms",
+            "marketing.promotion_products",
+            "marketing.promotion_status_periods",
+            "marketing.promotions",
+            "experiment.experiment_products",
+        ],
+        gaps=None,
+        next_action=next_action,
+    )
+
+
+def _price_row(
+    product_code: str,
+    unit_price: int,
+    discount_rate: int,
+    unit_price_changes: list[JsonValue],
+    discount_changes: list[JsonValue],
+) -> ResultRow:
+    return ResultRow(
+        row_key=product_code,
+        status="ok",
+        values={
+            "unit_price": unit_price,
+            "discount_rate": discount_rate,
+            "unit_price_changes": unit_price_changes,
+            "discount_changes": discount_changes,
+        },
+        unit=None,
+        diff=None,
+        verdict=None,
+    )
+
+
+# 가격 변경, 비행사 상품. 바뀐 상품이 없다
+PRICE_CHANGES_NONE = _price_changes(
+    6,
+    "non_promo",
+    174,
+    [],
+    "고른 상품 174개는 이 기간에 할인 전 가격과 할인율이 바뀌지 않았습니다.",
+)
+
+# 가격 변경, 행사 상품. 행사와 함께 15% 할인이 시작했다. 정해진 할인이라 가격 오류가 아니다
+PRICE_CHANGES_PLANNED = _price_changes(
+    1,
+    "promo",
+    5,
+    [
+        _price_row(
+            code,
+            unit_price,
+            15,
+            [],
+            [
+                {
+                    "changed_at": "2027-01-21T00:00:00+09:00",
+                    "before": 0,
+                    "after": 15,
+                    "is_planned": True,
+                }
+            ],
+        )
+        for code, unit_price in [
+            ("PRD-00102", 79000),
+            ("PRD-00110", 99000),
+            ("PRD-00112", 99000),
+            ("PRD-00117", 129000),
+            ("PRD-00159", 129000),
+        ]
+    ],
+    None,
+)
+
+# 가격 변경, 연습 문제 13의 비행사 상품. 비교 니트 하나의 할인 전 가격이 1.27부터 올랐다
+PRICE_CHANGES_RAISED = _price_changes(
+    1,
+    "non_promo",
+    174,
+    [
+        _price_row(
+            "PRD-00056",
+            108900,
+            0,
+            [
+                {
+                    "changed_at": "2027-01-27T00:00:00+09:00",
+                    "before": 99000,
+                    "after": 108900,
+                    "options": [
+                        {"color_code": "IVORY", "size_code": size} for size in ("L", "M", "S")
+                    ],
+                }
+            ],
+            [],
+        )
+    ],
     None,
 )
