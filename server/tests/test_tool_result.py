@@ -11,6 +11,8 @@ from operis.contracts.tool_result_fakes import (
     PRODUCT_SALES_COMPARISON,
     PRODUCT_SALES_NON_PROMO,
     PRODUCT_VIEWS_HOME_BANNER,
+    STOCK_NON_PROMO,
+    STOCK_SOLD_OUT,
 )
 
 
@@ -59,6 +61,43 @@ def check_compared_products(result: ToolResult) -> None:
         assert isinstance(a, int | float) and isinstance(b, int | float)
         # 세 값을 따로 반올림하므로 마지막 자리는 다를 수 있다.
         assert row.diff.value == pytest.approx(a - b, abs=0.011 if row.unit == "원" else 0.000011)
+
+
+def check_stock(result: ToolResult) -> None:
+    """재고와 품절의 정상 결과가 더 지킬 것. 진짜 도구의 결과도 이것으로 본다."""
+    check_tool_result(result)
+    assert result.shared_by_both is True and result.gaps is None
+
+    conditions = ProductConditions.model_validate(result.conditions)
+    assert conditions.model_dump(mode="json") == result.conditions
+    assert set(conditions.product_codes or []) <= set(result.product_names or {})
+    assert conditions.product_count is not None and len(result.rows) <= 10
+    if omitted := conditions.product_count - len(result.rows):
+        assert f"{omitted}개를 생략" in (result.next_action or "")
+
+    for row in result.rows:
+        assert (row.unit, row.diff, row.verdict) == ("개", None, None)
+        assert row.values is not None and set(row.values) == {"stockouts", "stock_by_size"}
+        stockouts, sizes = row.values["stockouts"], row.values["stock_by_size"]
+        assert isinstance(sizes, dict)
+        # 모르는 상품을 품절이 없었다고 하지 않고, 모른다는 것을 글로도 알린다.
+        if stockouts is None:
+            assert None in sizes.values() or not sizes
+            assert row.row_key in (result.next_action or "")
+            continue
+        assert isinstance(stockouts, list)
+        if not stockouts:
+            assert None not in sizes.values() and sizes
+        for stockout in stockouts:
+            assert isinstance(stockout, dict)
+            assert set(stockout) == {"color_code", "size_code", "started_at", "ended_at"}
+            assert str(stockout["started_at"]).endswith("+09:00")
+            assert stockout["size_code"] in sizes
+
+
+@pytest.mark.parametrize("result", [STOCK_NON_PROMO, STOCK_SOLD_OUT], ids=["품절 없음", "품절"])
+def test_stock_fakes_follow_contract(result: ToolResult) -> None:
+    check_stock(result)
 
 
 @pytest.mark.parametrize(

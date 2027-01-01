@@ -10,8 +10,8 @@ from operis.contracts.tool_result import ProductConditions, ResultRow, ToolResul
 from operis.data_access.posong.connection import Scenario
 from operis.data_access.posong.products import Product, experiment_products
 from operis.data_access.posong.sales_metrics import compare_sales, count_buyers, sales_days
-from operis.data_access.tools._compare import OTHERS, TOTAL, asked_days, compared_result, pick_rows
-from operis.data_access.tools._run import choose_products, run_tool
+from operis.data_access.tools._compare import OTHERS, TOTAL, compared_result, pick_rows
+from operis.data_access.tools._run import asked_days, choose_products, run_tool
 
 _ALLOWED = ("product_group", "product_codes", "period_from", "period_to")
 

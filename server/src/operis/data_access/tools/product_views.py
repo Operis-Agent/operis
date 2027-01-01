@@ -15,13 +15,12 @@ from operis.data_access.posong.view_metrics import PathsAndProducts, compare_vie
 from operis.data_access.tools._compare import (
     LOW_COUNT,
     TOTAL,
-    asked_days,
     compared_result,
     low_rows,
     pick_rows,
     to_row,
 )
-from operis.data_access.tools._run import choose_products, run_tool
+from operis.data_access.tools._run import asked_days, choose_products, run_tool
 
 _ALLOWED = ("product_group", "product_codes", "period_from", "period_to", "entry_path")
 _SEARCH_AND_LIST = "search_and_list"

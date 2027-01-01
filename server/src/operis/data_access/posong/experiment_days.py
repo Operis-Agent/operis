@@ -25,6 +25,6 @@ EXPERIMENT_DAYS = """(
 
 class ExperimentDay(NamedTuple):
     day: date
-    closed: bool  # 마감 시각이 지났다
+    closed: bool  # 물을 수 있는 날. 결제액과 조회는 마감한 뒤, 재고는 그날이 시작한 뒤다
     counted: bool  # 그날의 값을 합계에 넣는다
     gaps: list[Gap]
