@@ -37,6 +37,6 @@ class ExperimentDay(NamedTuple):
 
 
 def started_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentDay]:
-    """바로 기록되는 자료(재고, 행사)의 날짜. 마감을 기다리지 않고 시작한 날까지 본다."""
+    """실험 기간의 날짜. 바로 기록되는 자료(재고, 행사)는 시작한 날이면 마감 전에도 묻는다."""
     rows = conn.execute(_STARTED_DAYS, {"experiment_id": experiment_id}).fetchall()
     return [ExperimentDay(day, started, True, []) for day, started in rows]

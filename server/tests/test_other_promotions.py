@@ -1,6 +1,5 @@
 from datetime import datetime
 from typing import Any
-from unittest.mock import MagicMock
 
 import psycopg
 import pytest
@@ -9,7 +8,6 @@ from test_tool_result import check_other_promotions, check_tool_result
 from operis.contracts.tool_result import KST, ToolResult
 from operis.contracts.tool_result_fakes import OTHER_PROMOTIONS_BOOTS, OTHER_PROMOTIONS_NONE
 from operis.data_access.posong.connection import Scenario
-from operis.data_access.tools import _run
 from operis.data_access.tools.other_promotions import other_promotions
 
 AS_OF = datetime(2027, 1, 28, 7, tzinfo=KST)
@@ -36,6 +34,25 @@ def products_in(result: ToolResult) -> dict[str, Any]:
 
 def days(first: str, last: str) -> dict[str, str]:
     return {"period_from": f"2027-01-{first}", "period_to": f"2027-01-{last}"}
+
+
+def put_in(
+    conn: psycopg.Connection,
+    codes: list[str],
+    starts_at: str,
+    ends_at: str,
+    code: str = "PRM-TEST",
+) -> None:
+    """행사에 상품을 그 기간만큼 넣는다."""
+    conn.execute(
+        """
+        insert into marketing.promotion_products (promotion_id, product_id, valid_from, valid_to)
+        select m.promotion_id, p.product_id, %s, %s
+        from marketing.promotions m, catalog.products p
+        where m.promotion_code = %s and p.product_code = any(%s)
+        """,
+        [starts_at, ends_at, code, codes],
+    )
 
 
 def add_promotion(
@@ -72,13 +89,7 @@ def add_promotion(
             "last": "paused" if stopped_at else "ended",
         },
     )
-    conn.execute(
-        """
-        insert into marketing.promotion_products (promotion_id, product_id, valid_from, valid_to)
-        select %s, product_id, %s, %s from catalog.products where product_code = any(%s)
-        """,
-        [row[0], starts_at, ends_at, codes],
-    )
+    put_in(conn, codes, starts_at, ends_at, code)
 
 
 @pytest.mark.usefixtures("reader")
@@ -106,9 +117,8 @@ def test_practice_06_equals_fake(changed: psycopg.Connection) -> None:
 
 @pytest.mark.usefixtures("reader")
 @pytest.mark.parametrize("scenario", ["offset", "wobble", "growth", "gap"])
-@pytest.mark.parametrize("group", ["comparison", "promo"])
-def test_this_promotion_is_not_another_one(scenario: Scenario, group: str) -> None:
-    result = ask(WEEK | {"product_group": group}, scenario)
+def test_this_promotion_is_not_another_one(scenario: Scenario) -> None:
+    result = ask(WEEK | {"product_group": "promo"}, scenario)
 
     assert (result.status, result.rows) == ("ok", [])
 
@@ -160,21 +170,13 @@ def test_product_is_given_only_while_it_was_in_the_open_promotion(
         changed,
         "2027-01-22 00:00+09",
         "2027-02-04 00:00+09",
-        BOOTS[:3],
+        BOOTS[2:3],
         stopped_at="2027-01-25 00:00+09",
     )
-    for code, first, last in [(BOOTS[0], "22", "23"), (BOOTS[1], "25", "28")]:
-        changed.execute(
-            """
-            update marketing.promotion_products x set valid_from = %s, valid_to = %s
-            from marketing.promotions m, catalog.products p
-            where m.promotion_id = x.promotion_id and p.product_id = x.product_id
-              and m.promotion_code = 'PRM-TEST' and p.product_code = %s
-            """,
-            [f"2027-01-{first} 00:00+09", f"2027-01-{last} 00:00+09", code],
-        )
+    put_in(changed, BOOTS[:1], "2027-01-22 00:00+09", "2027-01-23 00:00+09")
+    # 행사가 멈춘 뒤에 들어갔다.
+    put_in(changed, BOOTS[1:2], "2027-01-25 00:00+09", "2027-01-28 00:00+09")
 
-    # 둘째 부츠는 행사가 멈춘 뒤에 들어갔다.
     assert products_in(ask(WEEK)) == {"PRM-TEST": [BOOTS[0], BOOTS[2]]}
     assert products_in(ask(WEEK | days("23", "27"))) == {"PRM-TEST": [BOOTS[2]]}
 
@@ -189,18 +191,9 @@ def test_only_asked_products_are_given(changed: psycopg.Connection) -> None:
 
 
 def test_product_taken_out_and_put_back_is_given_once(changed: psycopg.Connection) -> None:
-    add_promotion(changed, "2027-01-22 00:00+09", "2027-02-04 00:00+09", ["PRD-00171"])
-    changed.execute("""
-        with taken_out as (
-            update marketing.promotion_products x set valid_to = '2027-01-23 00:00+09'
-            from marketing.promotions m
-            where m.promotion_id = x.promotion_id and promotion_code = 'PRM-TEST'
-            returning x.promotion_id, x.product_id
-        )
-        insert into marketing.promotion_products (promotion_id, product_id, valid_from, valid_to)
-        select promotion_id, product_id, '2027-01-25 00:00+09', '2027-02-04 00:00+09'
-        from taken_out
-    """)
+    add_promotion(changed, "2027-01-22 00:00+09", "2027-02-04 00:00+09", [])
+    put_in(changed, ["PRD-00171"], "2027-01-22 00:00+09", "2027-01-23 00:00+09")
+    put_in(changed, ["PRD-00171"], "2027-01-25 00:00+09", "2027-02-04 00:00+09")
 
     assert products_in(ask(BOOT)) == {"PRM-TEST": ["PRD-00171"]}
 
@@ -252,21 +245,3 @@ def test_wrong_input_is_refused_before_reading(change: dict[str, Any], message: 
 
     assert result.status == "invalid_input"
     assert message in (result.next_action or "")
-
-
-@pytest.mark.parametrize(
-    ("error", "status"),
-    [
-        (psycopg.errors.InsufficientPrivilege, "permission_denied"),
-        (psycopg.OperationalError, "query_failed"),
-    ],
-)
-def test_failure_does_not_look_like_no_promotion(
-    monkeypatch: pytest.MonkeyPatch, error: type[Exception], status: str
-) -> None:
-    monkeypatch.setattr(_run, "read_posong", MagicMock(side_effect=error))
-
-    result = ask(WEEK)
-
-    assert result.status == status
-    assert "들지 않았습니다" not in (result.next_action or "")

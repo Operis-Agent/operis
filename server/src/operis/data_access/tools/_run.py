@@ -22,7 +22,7 @@ from operis.data_access.posong.products import Product
 
 logger = logging.getLogger(__name__)
 
-MAX_PRODUCTS = 10  # 한 번에 보여 주는 상품
+MAX_PRODUCTS = 10  # 한 목록에 보여 주는 상품
 
 _NO_AS_OF = "기준 시각이 없어 지금은 어떤 자료도 조회할 수 없습니다."
 _DENIED = (
@@ -154,7 +154,7 @@ def asked_days(
     if not asked[-1].closed:
         closed = [day.day for day in days if day.closed]
         raise InvalidInput(
-            f"{conditions.period_to}의 {subject} 아직 집계 중입니다. "
+            f"{conditions.period_to}의 {subject} 아직 조회할 수 없습니다. "
             + (f"끝일을 {closed[-1]}까지로 넣어 다시 조회하세요." if closed else "")
         )
     return asked
