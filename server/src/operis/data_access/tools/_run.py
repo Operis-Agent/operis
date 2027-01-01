@@ -1,6 +1,7 @@
 """도구가 함께 쓰는 것. 조건을 읽고, 조회하지 못하면 이유를 담은 결과를 준다(tools.md 2, 4절)."""
 
 import logging
+import re
 from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import get_args
@@ -94,6 +95,9 @@ def _valid_conditions(
         given |= {str(detail["loc"][0]): None for detail in error.errors()}
     if isinstance(codes := given.get("product_codes"), list):
         given["product_codes"] = [code for code in codes if str(code).startswith("PRD-")]
+    # 사이즈는 M, FREE, 270처럼 짧다.
+    if not re.fullmatch(r"[A-Z0-9]{1,4}", str(given.get("size_code"))):
+        given["size_code"] = None
     return dict.fromkeys(ProductConditions.model_fields) | given
 
 
@@ -110,10 +114,12 @@ def _read_conditions(
     except ValidationError as error:
         names = dict.fromkeys(str(detail["loc"][0]) for detail in error.errors())
         paths = f"유입 경로는 {', '.join(get_args(EntryPath))} 가운데 하나, "
+        sizes = "사이즈는 M처럼 하나만, "
         raise InvalidInput(
             f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 "
             f"{', '.join(get_args(ProductGroup))} 가운데 하나, 상품 번호는 목록, "
-            f"{paths if 'entry_path' in allowed else ''}날짜는 2027-01-21처럼 넣으세요."
+            f"{paths if 'entry_path' in allowed else ''}"
+            f"{sizes if 'size_code' in allowed else ''}날짜는 2027-01-21처럼 넣으세요."
         ) from error
     if conditions.product_group is not None and conditions.product_codes is not None:
         raise InvalidInput("product_group과 product_codes 가운데 하나만 넣어 다시 조회하세요.")

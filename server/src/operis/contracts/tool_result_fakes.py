@@ -1,10 +1,13 @@
-"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 세 개다.
+"""계약 1의 가짜 결과. 1.27의 원인 조사가 부르는 조회 네 개와, 품절이 있는 조회 하나다.
 
 값은 시연 DB(posong_demo_offset)의 1.21~1.27을 기준 시각 1.28 7시로 계산한 것이라 진짜 도구도
-같은 값을 내야 한다. 조회 번호는 model_copy(update={"query_no": 4})로 바꿔 쓴다.
+같은 값을 내야 한다. 품절이 있는 조회는 posong_demo_wobble의 1.21~1.26을 1.27 7시로 계산했다.
+조회 번호는 model_copy(update={"query_no": 5})로 바꿔 쓴다.
 """
 
 from datetime import date, datetime
+
+from pydantic import JsonValue
 
 from operis.contracts.tool_result import (
     KST,
@@ -24,8 +27,15 @@ _LOW_COUNT = " 생략한 상품 가운데 102개는 고객이 적어 순서에 �
 _NAMES = {
     "PRD-00001": "디어맨션 헤비 구스 롱패딩",
     "PRD-00002": "노던레인 덕다운 롱패딩",
+    "PRD-00003": "디어맨션 에어 롱패딩 26W",
     "PRD-00004": "그레이독 캐시미어 블렌드 코트",
+    "PRD-00005": "헨더필드 유틸리티 숏패딩",
+    "PRD-00006": "디어맨션 램스울 크루넥 니트",
+    "PRD-00007": "디어맨션 롱패딩+니트 세트",
+    "PRD-00008": "로우키클럽 헤비웨이트 후디",
+    "PRD-00009": "하프돔 오버핏 후디",
     "PRD-00012": "오크앤로우 다운 롱패딩",
+    "PRD-00015": "디어맨션 롱패딩+패딩 베스트 세트",
     "PRD-00036": "타일러웍스 메리노 터틀넥 니트",
     "PRD-00048": "시에나로 케이블 풀오버 니트",
     "PRD-00056": "레이어드온 케이블 풀오버 니트",
@@ -158,4 +168,95 @@ PRODUCT_VIEWS_HOME_BANNER = ToolResult(
         )
     ],
     next_action=_OMITTED,
+)
+
+
+def _stock_row(
+    row_key: str, stock_by_size: dict[str, JsonValue], stockouts: list[JsonValue] | None
+) -> ResultRow:
+    return ResultRow(
+        row_key=row_key,
+        status="ok",
+        values={"stockouts": stockouts, "stock_by_size": stock_by_size},
+        unit="개",
+        diff=None,
+        verdict=None,
+    )
+
+
+def _stock(query_no: int, period_to: date, as_of: datetime, rows: list[ResultRow]) -> ToolResult:
+    return ToolResult(
+        query_no=query_no,
+        status="ok",
+        rows=rows,
+        product_names=_names(rows),
+        shared_by_both=True,
+        conditions=ProductConditions(
+            product_group="non_promo", period_from=_FROM, period_to=period_to, product_count=174
+        ).model_dump(mode="json"),
+        as_of=as_of,
+        sources=[
+            "experiment.asof_stockout_periods",
+            "experiment.asof_inventories",
+            "catalog.skus",
+        ],
+        gaps=None,
+        next_action=(
+            "PRD-00007, PRD-00015에는 재고 기록이 없는 옵션이 있어 품절이었는지 모릅니다. "
+            "품절이 없었다는 뜻이 아닙니다. 상품 164개를 생략했습니다. "
+            "그 가운데 164개는 이 기간에 품절이 없었습니다."
+        ),
+    )
+
+
+# 세트 상품은 재고 기록이 없다. None은 모름이고, 품절이 없었으면 빈 목록이다.
+_NO_RECORD: dict[str, JsonValue] = {"L": None, "M": None, "XL": None}
+
+# 재고와 품절, 비행사 상품. 품절이 없다
+STOCK_NON_PROMO = _stock(
+    4,
+    _TO,
+    _AS_OF,
+    [
+        _stock_row("PRD-00007", _NO_RECORD, None),
+        _stock_row("PRD-00015", _NO_RECORD, None),
+        _stock_row("PRD-00001", {"L": 155, "M": 193, "XL": 156}, []),
+        _stock_row("PRD-00002", {"L": 55, "M": 80, "XL": 47}, []),
+        _stock_row("PRD-00003", {"L": 49, "M": 66, "XL": 67}, []),
+        _stock_row("PRD-00004", {"L": 52, "M": 55, "XL": 37}, []),
+        _stock_row("PRD-00005", {"L": 77, "M": 83, "XL": 62}, []),
+        _stock_row("PRD-00006", {"L": 78, "M": 79, "XL": 38}, []),
+        _stock_row("PRD-00008", {"L": 85, "M": 103, "XL": 56}, []),
+        _stock_row("PRD-00009", {"L": 68, "M": 62, "XL": 58}, []),
+    ],
+)
+
+# 재고와 품절, '잠깐 흔들림'의 비행사 상품. 베이지 M이 아직 품절이다
+STOCK_SOLD_OUT = _stock(
+    1,
+    date(2027, 1, 26),
+    datetime(2027, 1, 27, 7, tzinfo=KST),
+    [
+        _stock_row(
+            "PRD-00163",
+            {"L": 491, "M": 0, "XL": 434},
+            [
+                {
+                    "color_code": "BEIGE",
+                    "size_code": "M",
+                    "started_at": "2027-01-26T09:34:31+09:00",
+                    "ended_at": None,
+                }
+            ],
+        ),
+        _stock_row("PRD-00007", _NO_RECORD, None),
+        _stock_row("PRD-00015", _NO_RECORD, None),
+        _stock_row("PRD-00001", {"L": 176, "M": 149, "XL": 165}, []),
+        _stock_row("PRD-00002", {"L": 66, "M": 104, "XL": 74}, []),
+        _stock_row("PRD-00003", {"L": 74, "M": 70, "XL": 60}, []),
+        _stock_row("PRD-00004", {"L": 45, "M": 84, "XL": 46}, []),
+        _stock_row("PRD-00005", {"L": 67, "M": 84, "XL": 41}, []),
+        _stock_row("PRD-00006", {"L": 81, "M": 82, "XL": 52}, []),
+        _stock_row("PRD-00008", {"L": 85, "M": 83, "XL": 80}, []),
+    ],
 )

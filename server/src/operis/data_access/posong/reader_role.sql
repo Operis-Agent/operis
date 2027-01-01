@@ -8,8 +8,11 @@ where not exists (select from pg_roles where rolname = 'operis_reader') \gexec
 grant usage on schema catalog, experiment to operis_reader;
 grant select on
     catalog.products,
+    catalog.skus,
     experiment.approved_versions,
+    experiment.asof_inventories,
     experiment.asof_sales_day_coverage,
+    experiment.asof_stockout_periods,
     experiment.assigned_order_items,
     experiment.assignments,
     experiment.collection_day_coverage,

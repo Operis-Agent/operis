@@ -14,7 +14,7 @@ from operis.data_access.tools._run import InvalidInput
 Unit = Literal["원", "회"]
 
 TOTAL, OTHERS = "total", "other_non_promo"
-_MAX_PRODUCTS = 10
+MAX_PRODUCTS = 10
 _MIN_CUSTOMERS = 5
 _DIGITS: dict[Unit, int] = {"원": 2, "회": 5}
 
@@ -70,7 +70,7 @@ def pick_rows(
         (p for p in chosen if p.code not in low),
         key=lambda p: (compared[p.code].comparison.diff, p.code),
     )
-    shown = ranked[:_MAX_PRODUCTS]
+    shown = ranked[:MAX_PRODUCTS]
     # 합계에서 보이는 상품을 빼면 나머지의 값이 나온다. 그 고객이 적으면 상품을 하나 더 가린다.
     for arm in ("A", "B"):
         unseen = [p for p in chosen if p not in shown] + (others if OTHERS in low else [])
@@ -81,7 +81,7 @@ def pick_rows(
             low.add(extra.code)
 
     hidden = [p for p in chosen if p.code in low]
-    room = _MAX_PRODUCTS - len(shown)
+    room = MAX_PRODUCTS - len(shown)
     listed = shown + hidden[:room]
     keys = [top, *(p.code for p in listed), *([OTHERS] if others else [])]
 
