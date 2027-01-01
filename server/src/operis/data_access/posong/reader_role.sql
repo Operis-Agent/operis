@@ -13,6 +13,7 @@ grant select on
     experiment.assigned_order_items,
     experiment.assignments,
     experiment.collection_day_coverage,
+    experiment.customer_events,
     experiment.demo_clock,
     experiment.experiment_products
 to operis_reader;

@@ -9,6 +9,7 @@ import psycopg
 from pydantic import JsonValue, ValidationError
 
 from operis.contracts.tool_result import (
+    EntryPath,
     ProductConditions,
     ProductGroup,
     QueryStatus,
@@ -38,6 +39,7 @@ def run_tool(
     read: Callable[[psycopg.Connection, ProductConditions], ToolResult],
     *,
     allowed: tuple[str, ...],
+    products_required: bool = False,
     scenario: Scenario,
     as_of: datetime | None,
     query_no: int,
@@ -45,7 +47,7 @@ def run_tool(
 ) -> ToolResult:
     """read를 많아야 두 번 실행한다. 실패는 예외가 아니라 결과의 상태로 돌려준다.
 
-    allowed는 이 도구가 받는 조건의 이름이다.
+    allowed는 이 도구가 받는 조건의 이름이고, products_required면 상품을 골라야 조회한다.
     """
 
     def failed(status: QueryStatus, next_action: str) -> ToolResult:
@@ -66,7 +68,7 @@ def run_tool(
         return failed("query_failed", _NO_AS_OF)
     for _ in range(2):
         try:
-            conditions = _read_conditions(params, allowed)
+            conditions = _read_conditions(params, allowed, products_required)
             with read_posong(scenario, as_of) as conn:
                 # shortcut: 도구가 아니라 SQL 하나에 5초다. 넘기는 도구가 생기면 남은 시간을 나눈다.
                 conn.execute("set local statement_timeout = '5s'")
@@ -96,7 +98,7 @@ def _valid_conditions(
 
 
 def _read_conditions(
-    params: Mapping[str, JsonValue], allowed: tuple[str, ...]
+    params: Mapping[str, JsonValue], allowed: tuple[str, ...], products_required: bool
 ) -> ProductConditions:
     # 모르는 칸을 무시하면, 좁혀지지 않은 값을 AI가 좁힌 값으로 읽는다.
     if any(value is not None and name not in allowed for name, value in params.items()):
@@ -107,13 +109,18 @@ def _read_conditions(
         conditions = ProductConditions.model_validate(params)
     except ValidationError as error:
         names = dict.fromkeys(str(detail["loc"][0]) for detail in error.errors())
+        paths = f"유입 경로는 {', '.join(get_args(EntryPath))} 가운데 하나, "
         raise InvalidInput(
             f"{', '.join(names)} 칸이 빠졌거나 틀렸습니다. 상품 묶음은 "
             f"{', '.join(get_args(ProductGroup))} 가운데 하나, 상품 번호는 목록, "
-            "날짜는 2027-01-21처럼 넣으세요."
+            f"{paths if 'entry_path' in allowed else ''}날짜는 2027-01-21처럼 넣으세요."
         ) from error
     if conditions.product_group is not None and conditions.product_codes is not None:
         raise InvalidInput("product_group과 product_codes 가운데 하나만 넣어 다시 조회하세요.")
+    if products_required and conditions.product_group is None and conditions.product_codes is None:
+        raise InvalidInput(
+            "product_group과 product_codes 가운데 하나를 반드시 넣어 다시 조회하세요."
+        )
     if conditions.product_codes == []:
         raise InvalidInput("product_codes에 상품 번호를 하나 이상 넣어 다시 조회하세요.")
     if conditions.period_from > conditions.period_to:

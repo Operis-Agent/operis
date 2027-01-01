@@ -1,8 +1,14 @@
 import os
 from collections.abc import Iterator
+from contextlib import contextmanager
+from datetime import datetime
 
 import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
+
+from operis.data_access.posong.connection import Scenario, set_as_of
+from operis.data_access.tools import _run
 
 
 @pytest.fixture
@@ -16,8 +22,29 @@ def db_url(monkeypatch: pytest.MonkeyPatch) -> str:
 
 
 @pytest.fixture
-def conn(db_url: str) -> Iterator[psycopg.Connection]:
-    """쓸 수 있는 연결. 끝나면 모두 되돌린다."""
-    with psycopg.connect(db_url, dbname="posong_demo_offset") as conn:
+def conn(db_url: str, request: pytest.FixtureRequest) -> Iterator[psycopg.Connection]:
+    """쓸 수 있는 연결. 끝나면 모두 되돌린다. 상황을 정하지 않으면 offset이다."""
+    with psycopg.connect(
+        db_url, dbname=f"posong_demo_{getattr(request, 'param', 'offset')}"
+    ) as conn:
         with conn.transaction(force_rollback=True):
             yield conn
+
+
+@pytest.fixture
+def reader(db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    """도구가 읽기 전용 계정으로 시연 DB를 읽게 한다."""
+    monkeypatch.setenv("AI_DB_URL", make_conninfo(db_url, options="-c role=operis_reader"))
+
+
+@pytest.fixture
+def changed(conn: psycopg.Connection, monkeypatch: pytest.MonkeyPatch) -> psycopg.Connection:
+    """도구가 이 연결로 읽게 한다. 여기서 바꾼 것은 끝나면 되돌린다."""
+
+    @contextmanager
+    def read_changed(_: Scenario, as_of: datetime) -> Iterator[psycopg.Connection]:
+        set_as_of(conn, as_of)
+        yield conn
+
+    monkeypatch.setattr(_run, "read_posong", read_changed)
+    return conn
