@@ -64,7 +64,7 @@ class Gemini:
                 [("system", body["prompt"]), ("human", _context_text(body["context"]))],
                 response_json_schema=body["output_schema"],
             )
-        except (ChatGoogleGenerativeAIError, APIError, httpx2.TransportError) as error:
+        except (ChatGoogleGenerativeAIError, APIError, httpx2.RequestError) as error:
             return _failed(error, _since(started))
         except ValueError as error:
             # 200인데 읽을 수 없는 응답이다. 게이트웨이의 안내 화면이나 끊긴 본문이 그렇다.
@@ -88,7 +88,7 @@ def _since(started: float) -> int:
 def _failed(error: Exception, latency_ms: int) -> Attempt:
     if isinstance(error, httpx2.TimeoutException):
         return Attempt("timeout", latency_ms, retry=True)
-    if isinstance(error, httpx2.TransportError):
+    if isinstance(error, httpx2.RequestError):
         return Attempt("unavailable", latency_ms, retry=True)
 
     api_error = error if isinstance(error, APIError) else error.__cause__
