@@ -315,6 +315,10 @@ def test_rate_limit_without_a_short_wait_stops(
         '{"kind": "CUS-000001"}',
         '{"kind": "kept", "note": "CUS-LIVE-0001"}',
         '{"kind": "kept", "note": "\\u0043US-000001"}',
+        # 형식까지 틀렸거나 JSON 안에 JSON을 넣은 글
+        '{"kind": "\\u0043US-000001"}',
+        '{"kind": "\\u0063ustomer\\u005fid"}',
+        '{"kind": "kept", "note": "{\\\\\\"id\\\\\\": \\\\\\"\\\\u0043US-000001\\\\\\"}"}',
     ],
 )
 def test_customer_number_in_the_answer_is_not_kept(server: FakeGemini, text: str) -> None:
@@ -326,7 +330,14 @@ def test_customer_number_in_the_answer_is_not_kept(server: FakeGemini, text: str
     assert response.answer == {"kind": "kept"}
     assert [each.status for each in saved] == ["invalid_format", "ok"]
     for kept in (str(saved), str(server.received)):
-        assert "US-" not in kept
+        assert "US-" not in kept and "ustomer" not in kept
+
+
+def test_cut_off_answer_with_an_escaped_customer_number_is_not_kept(server: FakeGemini) -> None:
+    server.replies = [says('{"kind": "\\u0043US-000001', "MAX_TOKENS"), says({"kind": "kept"})]
+    saved: list[CallRecord] = []
+    assert ask(saved).status == "ok"
+    assert "US-" not in str(saved)
 
 
 def test_tool_params_match_the_tools() -> None:

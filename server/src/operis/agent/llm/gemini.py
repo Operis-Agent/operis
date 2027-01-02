@@ -143,9 +143,6 @@ def _read(
             except WrongFormat as error:
                 advice = f"앞의 답은 받을 형식과 달랐다. 아래를 고쳐 처음부터 다시 쓴다.\n{error}"
                 return Attempt("invalid_format", **received, retry=True, advice=advice)
-            # 글에서는 \\u0043US-처럼 적혀 안 보일 수 있어 읽은 값도 본다.
-            if has_customer_data(answer if tool_call is None else tool_call.model_dump()):
-                return _with_customer_data(received)
             return Attempt("ok", **received, answer=answer, tool_call=tool_call)
         case "length":
             advice = "앞의 답은 너무 길어 잘렸다. 처음부터 더 짧게 쓴다."
