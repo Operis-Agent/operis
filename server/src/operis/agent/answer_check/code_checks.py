@@ -1,7 +1,14 @@
-"""코드로 하는 검사. 2번 근거와 5번 대외비. 설계는 docs/tools/answer-check.md 2, 3절."""
+"""코드로 하는 검사. 1번 숫자, 2번 근거, 4번 근거 없이 허용, 5번 대외비.
 
+설계는 docs/tools/answer-check.md 2, 3절. 숫자를 읽고 견주는 것은 number_check.py에 있다.
+"""
+
+import re
+
+from operis.agent.answer_check.number_check import Queries, number_problem
 from operis.contracts.answer_check import (
     AnswerCheckRequest,
+    CheckName,
     Failure,
     FixAction,
     RecordedReason,
@@ -12,10 +19,35 @@ from operis.contracts.document_search import can_read
 from operis.contracts.investigation_request import InvestigationReceipt
 from operis.contracts.tool_result import ResultRow, ToolResult
 
-Queries = dict[int, ToolResult | InvestigationReceipt]
-
 # 조회는 했는데 번호만 틀렸으면 다시 조회하지 않고 문장만 고치면 되므로 soften도 준다.
 _EVIDENCE_ACTIONS: list[FixAction] = ["requery", "soften", "mark_unverified"]
+_ACTIONS: dict[CheckName, list[FixAction]] = {
+    "number_mismatch": ["soften"],  # 조회한 값을 reason에 알려 주므로 다시 조회하지 않는다
+    "no_evidence": _EVIDENCE_ACTIONS,
+    "unsupported_permission": _EVIDENCE_ACTIONS,
+}
+
+# 허용된다는 말. '됩니다'만 찾으면 '확인됩니다'까지 걸려 앞의 '도'와 '시면'까지 본다.
+_ALLOWING = re.compile(
+    r"(?:도|시면)\s?(?:됩니다|되(?:며|고|지만)|돼요)|[셔해어아여려꿔둬줘춰]도 좋습니다"
+    r"|수 있(?:습니다|으며|고|지만|으니|어요)"
+    r"|가능(?:합니다|하며|하고|하지만|해요)|(?:괜찮|문제\s?없|상관\s?없)(?:습니다|으며|고|지만|[아어]요)"
+    r"|허용(?:됩니다|되며|되고)|무방합니다"
+)
+# 허락이 아닌 말. 볼 수 있다는 안내, 짐작, 저절로 일어나는 일이다. 연습하며 놓친 것을 보고 더한다.
+# '일 수 있'을 통째로 넣으면 '할인율을 높일 수 있습니다'까지, '볼 수 있'을 통째로 넣으면 '올려 볼 수
+# 있습니다'까지 빠진다.
+_PAST = "".join(map(chr, range(ord("갔"), ord("힣") + 1, 28)))  # 받침이 ㅆ인 글자. 줬을, 샀을, 있을
+_NOT_ALLOWING = re.compile(
+    r"(?:(?<![가-힣])(?<![어아여해려꿔] )(?:볼|보실|알|아실)|살펴볼|확인할|확인하실|채울"
+    rf"|[{_PAST}]을"
+    r"|(?:우연|이유|때문|영향|원인|결과|효과|탓|것)일|(?:이유|원인|도움|참고)[이가] 될|영향을 줄"
+    r"|다를|않을|보일|걸릴|끝날|나올|나타날|늘어날|줄어들|바뀔|생길|미칠|남을|질"
+    r"|필요할|어려울|많을|적을) 수 있"
+    r"|(?:확인|조회|비교)[이가은는도]?\s?가능|정도\s?[됩되돼]"
+)
+# 지난 행사의 품의서도 is_current가 참이라, 업무 기록은 지금 해도 된다는 근거가 되지 못한다.
+_WORK_RECORDS = ("MK-", "CMP-", "SUBSTITUTE")
 
 
 def find_failures(request: AnswerCheckRequest) -> list[Failure]:
@@ -25,18 +57,24 @@ def find_failures(request: AnswerCheckRequest) -> list[Failure]:
         return [Failure(sentence_index=None, check="confidential", reason=hidden, actions=[])]
 
     queries: Queries = {query.query_no: query for query in request.queries}
+    product_names = [
+        name
+        for query in request.queries
+        if isinstance(query, ToolResult)
+        for name in (query.product_names or {}).values()
+    ]
     failures: list[Failure] = []
     for index, sentence in enumerate(request.sentences):
-        problem = _evidence_problem(sentence, queries, request.recorded_reasons or [])
-        if problem:
-            failures.append(
-                Failure(
-                    sentence_index=index,
-                    check="no_evidence",
-                    reason=problem,
-                    actions=_EVIDENCE_ACTIONS,
-                )
-            )
+        problems: dict[CheckName, str | None] = {
+            "number_mismatch": number_problem(sentence, queries, product_names),
+            "no_evidence": _evidence_problem(sentence, queries, request.recorded_reasons or []),
+            "unsupported_permission": _permission_problem(sentence, queries),
+        }
+        failures += [
+            Failure(sentence_index=index, check=check, reason=problem, actions=_ACTIONS[check])
+            for check, problem in problems.items()
+            if problem
+        ]
     return failures
 
 
@@ -105,6 +143,19 @@ def _reason_problem(
     else:
         matched = any(result.status == reason for result in results)
     return None if matched else f"미확인인 이유({reason})가 조회한 기록과 맞지 않습니다."
+
+
+def _permission_problem(sentence: Sentence, queries: Queries) -> str | None:
+    if not _ALLOWING.search(_NOT_ALLOWING.sub("", sentence.text)):
+        return None
+    for ref in sentence.refs:
+        query = queries.get(ref.query_no)
+        for row in _rows(query) if query else []:
+            is_current = (row.values or {}).get("is_current") is True
+            if row.row_key == ref.row_key and is_current:
+                if not row.row_key.startswith(_WORK_RECORDS):
+                    return None
+    return "허용된다고 말했지만 지금 시행 중인 조항이 붙어 있지 않습니다."
 
 
 def _rows(query: ToolResult | InvestigationReceipt) -> list[ResultRow]:
