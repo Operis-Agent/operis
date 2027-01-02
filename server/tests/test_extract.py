@@ -200,7 +200,7 @@ def test_word_restores_numbers_and_keeps_order(tmp_path: Path) -> None:
     steps = add_list(document, ("decimal", "%1."), ("decimal", "%1.%2"))
     other = add_list(document, ("decimal", "%1)"))
     dots = add_list(document, ("bullet", "o"))
-    document.add_heading("", level=2)
+    document.add_heading(" ", level=2)
     document.add_heading("6-4. 대응", level=3)
     add_item(document, steps, "기간을 정한다")
     add_item(document, steps, "시작일", level=1)
