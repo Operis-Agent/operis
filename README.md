@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker는 아직 켜지 않는다. 켜면 점검이 넣은 조사가 실패로 끝난다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 답변 검사를 붙이기 전이라 AI worker는 `LLM_FAKE_ANSWERS`에 가짜 답 파일을 적어야 켜진다. 점검이 넣은 모든 날의 조사에 그 답을 쓰므로 시연에 쓸 DB에서는 켜지 않는다.
 
 ```bash
 cd server

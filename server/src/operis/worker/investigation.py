@@ -31,6 +31,12 @@ from operis.data_access.posong.connection import Scenario
 logger = logging.getLogger(__name__)
 
 
+def refuse_real_ai() -> None:
+    """검사받지 않은 AI의 글을 저장하지 않게 한다. 답변 검사를 붙이면 지운다."""
+    if not os.environ.get("LLM_FAKE_ANSWERS"):
+        raise RuntimeError("답변 검사가 없어 진짜 AI로 조사하지 않는다. LLM_FAKE_ANSWERS를 넣는다")
+
+
 def run_investigation(
     session: Session,
     scenario: Scenario,
@@ -40,9 +46,7 @@ def run_investigation(
     queued_at: datetime | None = None,
 ) -> int | None:
     """저장한 조사의 번호를 준다. 점검이 없거나 집계 문제인 날이면 조사하지 않고 None을 준다."""
-    if not os.environ.get("LLM_FAKE_ANSWERS"):
-        # 답변 검사를 붙이면 지운다.
-        raise RuntimeError("답변 검사가 없어 진짜 AI로 조사하지 않는다. LLM_FAKE_ANSWERS를 넣는다")
+    refuse_real_ai()
     investigation_id = start_investigation(session, request, job_id)
     if investigation_id is None:
         logger.info("조사할 점검이 없음: 실험 %s, %s", request.experiment_id, request.target_date)

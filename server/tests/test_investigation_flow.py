@@ -1,13 +1,17 @@
 """1.27 점검의 조사를 가짜 AI 답으로 끝까지 돌린다. 도구는 시연 DB의 실제 값을 조회한다."""
 
+import asyncio
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from procrastinate import App
+from procrastinate.testing import InMemoryConnector
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from operis.agent.investigation.flow import _is_missing
@@ -16,8 +20,11 @@ from operis.contracts.investigation_result import FAILED, Investigation
 from operis.contracts.investigation_result_fakes import RESULT
 from operis.contracts.tool_result import KST, Gap
 from operis.contracts.tool_result_fakes import PRODUCT_VIEWS_HOME_BANNER
+from operis.data_access.operis_db.investigation_jobs import enqueue_investigation, queued_at
 from operis.data_access.operis_db.investigations import read_investigation
+from operis.data_access.posong.connection import Scenario
 from operis.data_access.tools.past_cases import past_cases
+from operis.worker import run as worker
 from operis.worker.investigation import run_investigation
 
 FAKES = Path(__file__).parent / "fakes" / "investigation_offset_0127.json"
@@ -298,3 +305,49 @@ def test_real_ai_is_refused_until_answers_are_checked(
     with pytest.raises(RuntimeError, match="답변 검사"):
         run_investigation(checked, "offset", REQUEST)
     assert rows(checked, "select count(*) from experiment.investigations") == before
+
+
+def test_worker_runs_the_queued_investigation(
+    checked: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    @contextmanager
+    def session_for(_: Scenario) -> Iterator[Session]:
+        yield checked
+
+    monkeypatch.setattr(worker, "operis_session", session_for)
+    app = App(connector=InMemoryConnector())
+    worker.add_tasks(app, "offset")
+    with app.open():
+        job_id = enqueue_investigation(app, REQUEST)
+    asyncio.run(app.run_worker_async(queues=["ai"], wait=False, install_signal_handlers=False))
+
+    assert [job.status for job in app.job_manager.list_jobs()] == ["succeeded"]
+    saved = rows(
+        checked,
+        "select job_id, stop_reason from experiment.investigations order by investigation_id desc"
+        " limit 1",
+    )
+    assert saved == [(job_id, "explained")]
+    assert last_run(checked)[::2] == ("done", job_id)
+
+
+def test_queued_time_comes_from_the_library(session: Session) -> None:
+    with session.begin():
+        # 라이브러리의 트리거는 스키마 없이 이름만 쓴다.
+        session.execute(text("set local search_path to experiment"))
+        job_id = session.execute(
+            text(
+                "insert into procrastinate_jobs (queue_name, task_name) values ('ai', 'x')"
+                " returning id"
+            )
+        ).scalar_one()
+    at = queued_at(session, job_id)
+    assert at is not None and abs(datetime.now(UTC) - at) < timedelta(minutes=5)
+    assert queued_at(session, 0) is None
+
+
+def test_ai_worker_does_not_start_with_real_ai(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_FAKE_ANSWERS")
+    monkeypatch.setattr(worker, "run_worker", None)
+    with pytest.raises(RuntimeError, match="답변 검사"):
+        worker.main("ai")
