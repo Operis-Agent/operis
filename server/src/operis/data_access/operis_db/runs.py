@@ -34,6 +34,7 @@ def start_run(
     experiment_id: int | None,
     job_id: int | None,
     queued_at: datetime | None,
+    investigation_id: int | None = None,
 ) -> int:
     """as_of는 시연 속 시각이고, 나머지 시각은 걸린 시간을 재는 실제 시각이다."""
     run = Run(
@@ -42,6 +43,7 @@ def start_run(
         experiment_id=experiment_id,
         job_id=job_id,
         queued_at=queued_at,
+        investigation_id=investigation_id,
         started_at=func.clock_timestamp(),
     )
     with session.begin():

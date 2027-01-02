@@ -27,7 +27,7 @@ web/                      화면 (Next.js)
 # API: http://localhost:8000/api/health
 cd server
 uv sync
-uv run uvicorn operis.api.main:app --reload
+uv run --env-file .env uvicorn operis.api.main:app --reload   # 아래 '시연 DB'를 준비한 뒤에 켠다
 
 # 화면: http://localhost:3000 (/api 요청은 위 API로 넘어간다)
 cd web

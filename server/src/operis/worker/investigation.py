@@ -62,6 +62,7 @@ def run_investigation(
             experiment_id=request.experiment_id,
             job_id=job_id,
             queued_at=queued_at,
+            investigation_id=investigation_id,
         )
         result = investigate(
             scenario,
