@@ -44,6 +44,7 @@ TOOL_CALL: dict[str, Any] = {
 SLOW = "slow"
 CLOSED = "closed"
 HTML = "html"
+BROKEN_GZIP = "broken gzip"
 type Reply = tuple[int, dict[str, Any]] | str
 
 
@@ -63,8 +64,10 @@ class FakeGemini:
                 reply = fake.replies.pop(0)
                 if reply == SLOW:
                     time.sleep(0.5)
-                if reply == HTML:
+                if reply in (HTML, BROKEN_GZIP):
                     self.send_response(200)
+                    if reply == BROKEN_GZIP:
+                        self.send_header("content-encoding", "gzip")
                     self.send_header("content-length", "4")
                     self.end_headers()
                     self.wfile.write(b"<p/>")
@@ -228,6 +231,7 @@ def test_wrong_choice_is_asked_again(server: FakeGemini, wrong: Any, advice: str
         (says({"kind": "kept"}, "OTHER"), "unavailable", None),
         ((200, {}), "unavailable", None),
         (HTML, "unavailable", None),
+        (BROKEN_GZIP, "unavailable", None),
         (fails(503), "unavailable", None),
         (fails(504), "timeout", None),
         (SLOW, "timeout", None),
