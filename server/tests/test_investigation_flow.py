@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from operis.agent.investigation.flow import _is_missing
 from operis.contracts.investigation_request import InvestigationRequest
-from operis.contracts.investigation_result import FAILED, Investigation
+from operis.contracts.investigation_result import FAILED, Investigation, InvestigationResult
 from operis.contracts.investigation_result_fakes import RESULT
 from operis.contracts.tool_result import KST, Gap
 from operis.contracts.tool_result_fakes import PRODUCT_VIEWS_HOME_BANNER
@@ -61,6 +61,10 @@ def run(session: Session) -> Investigation:
     saved = read_investigation(session, investigation_id)
     assert saved is not None
     return saved
+
+
+def reasons(result: InvestigationResult) -> dict[str, str | None]:
+    return {each.hypothesis_code: each.unverified_reason for each in result.hypotheses}
 
 
 def last_run(session: Session) -> tuple[Any, ...]:
@@ -178,6 +182,12 @@ def test_stops_after_twelve_queries(
 
     assert len(saved.queries) == 12
     assert saved.result is not None and saved.result.stop_reason == "query_limit"
+    assert reasons(saved.result) == {
+        "exposure_drop": None,
+        "stockout": "query_limit",
+        "price_change": "query_limit",
+        "other_promo": "query_limit",
+    }
 
 
 def test_missed_hypotheses_are_filled_in(
@@ -247,6 +257,35 @@ def test_answering_instead_of_choosing_ends_the_search(
     saved = run(checked)
     assert saved.result is not None and saved.result.stop_reason == "no_more_data"
     assert len(saved.queries) == 3
+    assert reasons(saved.result) == {
+        "exposure_drop": None,
+        "stockout": "stopped_early",
+        "price_change": "stopped_early",
+        "other_promo": "stopped_early",
+    }
+    (stockout,) = [each for each in saved.result.hypotheses if each.hypothesis_code == "stockout"]
+    assert stockout.evidence.note == "조사가 일찍 멈춰 확인하지 못했습니다."
+
+
+def test_new_hypothesis_without_a_tool_keeps_no_reason(
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with change_answers(tmp_path, monkeypatch) as answers:
+        new = {"hypothesis_code": "weather", "label": "날씨", "expected": "따뜻했을 것"}
+        steps_of(answers, "hypotheses")[0]["answer"]["hypotheses"].append(new)
+        last = steps_of(answers, "judge")[-1]["answer"]["hypotheses"]
+        last.append(
+            {
+                "hypothesis_code": "weather",
+                "status": "unverified",
+                "unverified_reason": None,
+                "evidence": {"refs": [], "note": "날씨를 볼 도구가 없다."},
+                "counter_evidence": {"result": "not_checked", "refs": [], "note": ""},
+                "confirmed_issues": [],
+            }
+        )
+    result = run(checked).result
+    assert result is not None and reasons(result)["weather"] is None
 
 
 def test_blank_open_questions_are_dropped(

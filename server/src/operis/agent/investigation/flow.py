@@ -215,6 +215,17 @@ class _Steps:
         return {"hypotheses": hypotheses, "wants_stop": answer.wants_stop}
 
     def write_result(self, state: State) -> dict[str, Any]:
+        # 네 후보는 볼 수 있는 도구가 있다. 이유 없는 미확인은 도구가 없는 후보만 쓸 수 있다.
+        spent = not state["wants_stop"]
+        hypotheses = [
+            _not_judged(each.hypothesis_code, each.label, each.expected, spent)
+            if each.hypothesis_code in _KNOWN
+            and each.status == "unverified"
+            and each.unverified_reason is None
+            else each
+            for each in state["hypotheses"]
+        ]
+        state = {**state, "hypotheses": hypotheses}
         action = self._suggested_action(state)
         written = self._ask(
             "write_result", WrittenResult, [*self._known(state), {"suggested_action": action}]
@@ -230,7 +241,7 @@ class _Steps:
             )
         except ValidationError as error:
             raise _NoAnswer(f"write_result: {error}") from None
-        return {"result": result}
+        return {"hypotheses": hypotheses, "result": result}
 
     def _suggested_action(self, state: State) -> SuggestedAction:
         """flow.md 5절의 표를 위에서부터 본다."""
@@ -317,7 +328,7 @@ class _Steps:
 
 
 def _not_judged(code: str, label: str, expected: str, spent: bool) -> Hypothesis:
-    """AI가 상태를 정하지 않은 후보. spent는 조회 횟수를 다 썼는지다."""
+    """AI가 상태를 정하지 못한 후보. spent는 조회 횟수를 다 썼는지다."""
     why = "조회 횟수를 다 써서" if spent else "조사가 일찍 멈춰"
     return Hypothesis(
         hypothesis_code=code,
