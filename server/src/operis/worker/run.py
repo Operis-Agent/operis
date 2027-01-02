@@ -9,6 +9,7 @@ from typing import get_args
 
 from procrastinate import App
 
+from operis.data_access.documents.embed import load_model
 from operis.data_access.operis_db.orm import operis_session
 from operis.data_access.operis_db.queue import QueueName, queue_app
 from operis.data_access.operis_db.retention import purge_expired
@@ -100,6 +101,13 @@ def _hide_job_values(record: logging.LogRecord) -> bool:
 
 
 def main(queue: QueueName) -> None:
+    if queue == "ai":
+        try:
+            load_model()
+        except Exception:
+            # 문서를 찾지 않는 작업은 모델 없이도 할 수 있다.
+            logger.exception("문서 검색 모델을 불러오지 못함. 문서를 찾을 때 다시 불러온다")
+
     async def run() -> None:
         task = asyncio.current_task()
         assert task is not None

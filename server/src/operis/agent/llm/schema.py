@@ -8,6 +8,7 @@ from typing import Any
 from jsonschema import Draft202012Validator, ValidationError
 from pydantic import BaseModel, JsonValue
 
+from operis.contracts.document_search import DocumentConditions
 from operis.contracts.llm_call import LlmRequest, ToolCall
 from operis.contracts.tool_result import ProductConditions
 
@@ -35,6 +36,7 @@ TOOL_PARAMS: dict[str, dict[str, JsonValue]] = {
     "stock": _params(ProductConditions, *_PRODUCT, "size_code"),
     "price_changes": _params(ProductConditions, *_PRODUCT),
     "other_promotions": _params(ProductConditions, *_PRODUCT),
+    "company_documents": _params(DocumentConditions, "search_texts", "include_previous"),
     "past_cases": {"type": "object", "properties": {}, "additionalProperties": False},
 }
 
