@@ -7,8 +7,10 @@ dependencies = [
     "alembic",
     "fastapi",
     "langgraph",
+    "pdfplumber",
     "procrastinate==3.12.0",
     "psycopg[binary]",
+    "python-docx",
     "sqlalchemy",
     "uvicorn",
 ]
