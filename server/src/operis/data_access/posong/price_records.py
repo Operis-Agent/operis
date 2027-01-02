@@ -67,6 +67,21 @@ where v.experiment_id = %s and x.role = 'promo'
 """
 
 
+_WITHOUT_START_PRICE = """
+select count(*)
+from experiment.experiment_products x
+join experiment.approved_versions v on v.version_id = x.version_id
+where v.experiment_id = %s and x.role = 'promo'
+  and not exists (
+      select from catalog.skus s
+      join catalog.sku_prices c using (sku_id)
+      where s.product_id = x.product_id
+        and c.valid_from <= v.starts_at
+        and (c.valid_to is null or c.valid_to > v.starts_at)
+  )
+"""
+
+
 class PriceChange(NamedTuple):
     color: str
     size: str
@@ -94,6 +109,13 @@ class Discount(NamedTuple):
     starts_at: datetime
     ends_at: datetime
     bps: int | None  # None이면 금액을 깎는 할인이라 할인율이 없다
+
+
+def promo_products_without_start_price(conn: psycopg.Connection, experiment_id: int) -> int:
+    """행사를 시작할 때의 가격을 모르는 행사 상품의 수."""
+    row = conn.execute(_WITHOUT_START_PRICE, [experiment_id]).fetchone()
+    assert row is not None
+    return row[0]
 
 
 def changed_products(

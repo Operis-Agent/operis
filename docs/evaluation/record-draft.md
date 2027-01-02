@@ -149,6 +149,10 @@
 ## 저장할 것
 
 - 기록 초안: 새 테이블 `record_drafts`. 줄어든 상품과 이유는 `summary`, 권장의 설명은 `ai_reason`, 더 확인할 것은 `followup_checks`, 비었을 때의 이유는 `empty_reasons`([Operis DB](../infra-api/operis-database.md) 3절)
+- **`metrics`의 모양은 과거 기록(`promotion_records.metrics`)과 같다.** [제안] 2027.01.02 `unit`, `period`(`from`, `to`), `customers`(`a`, `b`), 지표마다(`promo`, `nonpromo`, `total`) `a`, `b`, `diff`, `ci`. 그래야 확인한 기록을 과거 사례로 다시 찾는다. 반올림하지 않은 값을 넣는다. 구간의 끝이 0.3원일 때 0이 되면 판정이 바뀌기 때문이다.
+- **`funnel`에는 행사 상품과 비교 상품의 상세 페이지를 본 고객 수를 넣는다.** [제안] 2027.01.02 `entry_paths`는 `promo`와 `comparison`마다 유입 경로(`all`은 모두 합친 것)별, `products`는 상품 코드별 값이고, 값은 `{a, b}`다. 한 고객이 여러 번 봐도 한 명으로 센다.
+- **`empty_reasons`의 항목 이름** [제안] 2027.01.02 `entry_paths`, `comparison_products`, `prices`, `detail_pages`, `assets`, `assignment_errors`, `price_errors`, `removed_products`, `excluded_days`, `results`, `running_judgment`. AI가 쓰는 곳은 칸 이름과 같은 `summary`, `ai_reason`, `followup_checks`. 행동 기록이 일부만 빠졌거나 뺀 날이 있으면 값이 있어도 `entry_paths`와 `results`에 그 사정을 적는다.
+- **실험 중에 조건이 바뀌었으면** [제안] 2027.01.02 `metrics`와 `funnel`에는 바뀌기 전날까지의 값을 넣고, 고객 수와 배정 비율은 종료일의 값으로 판단한다.
 - 확인한 사람과 시각: `promotion_records.confirmed_by`, `confirmed_at`
 
 ## 아직 정하지 않은 것
