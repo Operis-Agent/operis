@@ -569,6 +569,8 @@ SUBSTITUTE = document(
         ),
         (one_row(note="B그룹이 2배"), "total", "B그룹이 약 2배 많습니다."),
         (one_row(hours=10.8), "total", "약 10시간 품절이었습니다."),
+        (one_row(low=2, high=3), "total", "2~3시간, 2-3시간 품절이었습니다."),
+        (one_row(note="전자상거래법 제21조의2 제1항"), "total", "21조의2를 따릅니다."),
         # 사이즈는 값이 아니라 칸의 이름에 있다.
         (one_row(stock_by_size={"260": 12}), "total", "260 사이즈는 12개 남았습니다."),
         (one_row(stock_by_size={"270": 12}), "total", "270mm 사이즈는 12개 남았습니다."),
@@ -605,6 +607,7 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
         (one_row(count=2), "total", "B그룹이 약 2배 많습니다.", "2배"),
         (one_row(count=10), "total", "B그룹의 약 10분의 1만 봤습니다.", "10분의 1"),
         (one_row(count=9), "total", "약 9시부터 줄었습니다.", "9시"),
+        (one_row(note="1월 5일"), "total", "1.5시간 품절이었습니다.", "1.5"),
         (STOCK_SOLD_OUT, "PRD-00163", "1월 21일 약 9시 34분부터입니다.", "1월 21일 9시 34분"),
         (STOCK_SOLD_OUT, "PRD-00163", "PRD-00164는 품절입니다.", "PRD-00164"),
         (OTHER_PROMOTIONS_BOOTS, "PRM-PRACTICE-06", "2월 5일에 끝납니다.", "2월 5일"),
@@ -616,6 +619,11 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
         ),
         (policy("12/1"), "POL-PROMO/v1.5/12/1", "정책 제1조 제3항입니다.", "제1조 제3항"),
         (one_row(note="전자상거래법 제21조"), "total", "제21조의2를 따릅니다.", "제21조의2"),
+        # 글의 일부만 같은 것은 근거가 아니다.
+        (one_row(note="B그룹이 1.5배"), "total", "B그룹이 5배 많습니다.", "5배"),
+        (one_row(note="B그룹의 13분의 1"), "total", "B그룹의 3분의 1입니다.", "3분의 1"),
+        (one_row(note="법 제21조의20"), "total", "제21조의2를 따릅니다.", "제21조의2"),
+        (one_row(note="두 배너의 차이가 1.5배"), "total", "B그룹이 두 배 많습니다.", "두 배"),
         (one_row(note="1.25 13:00"), "total", "2025년의 기록입니다.", "2025년"),
         (one_row(stock_by_size={"270": 12}), "total", "280mm는 12개 남았습니다.", "280"),
         # 찾을 말의 숫자는 조회한 값이 아니다.
@@ -707,6 +715,19 @@ def test_number_reason_tells_the_queried_values() -> None:
         ("두 기간을 나누어 알 수 있습니다.", False),
         ("이를 통해 배너를 바꿔 볼 수 있습니다.", True),
         ("할인을 확대해 볼 수 있습니다.", True),
+        # AI가 해 주겠다는 말과 보라는 안내는 허락이 아니다.
+        ("원하시면 상품별로 나눠 보여 드릴 수 있습니다.", False),
+        ("다시 조사해드릴 수 있습니다.", False),
+        ("고객에게 쿠폰을 드릴 수 있습니다.", True),
+        ("추가로 할인해 드릴 수 있습니다.", True),
+        ("자세한 숫자는 대시보드에서 보시면 됩니다.", False),
+        ("결재 기준은 위임전결규정을 참고하시면 됩니다.", False),
+        ("상품별 숫자를 보시면 됩니다.", False),
+        ("대시보드를 통해 보면 됩니다.", False),
+        ("상품별 표를 살펴보시면 됩니다.", False),
+        ("원하시면 다시 조사할 수 있습니다.", False),
+        ("할인율을 더 올려 보시면 됩니다.", True),
+        ("추가 할인은 가능하다고 보시면 됩니다.", True),
         ("배너를 꺼도 문제가 없습니다.", True),
         # 조심스럽게 말한 허락
         ("배너를 바꿔도 될 것 같습니다.", True),
