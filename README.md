@@ -83,7 +83,7 @@ uv sync
 uv run --env-file .env alembic upgrade head
 ```
 
-- 구조를 바꿀 때는 `uv run alembic revision --rev-id 0005 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
+- 구조를 바꿀 때는 `uv run alembic revision --rev-id 0006 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
 
 - 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
 - 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.

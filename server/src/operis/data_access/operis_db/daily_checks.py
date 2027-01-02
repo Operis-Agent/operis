@@ -4,9 +4,11 @@ from dataclasses import dataclass
 from datetime import date, datetime
 
 import psycopg
-from sqlalchemy import ARRAY, Date, ForeignKey, select
+from sqlalchemy import ARRAY, Date, ForeignKey, exists, func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Mapped, Session, mapped_column, relationship
 
+from operis.data_access.operis_db.investigations import InvestigationRow
 from operis.data_access.operis_db.orm import Base
 from operis.data_access.posong.experiment_days import EXPERIMENT_DAYS
 
@@ -105,3 +107,18 @@ def last_streak(session: Session, experiment_id: int) -> tuple[int, date | None,
         DailyCheck.signal_started_on == last.signal_started_on, DailyCheck.alert_sent
     )
     return last.streak_days, last.signal_started_on, session.scalars(alerted).first() is not None
+
+
+def last_checks_without_investigation(session: Session) -> list[DailyCheck]:
+    """실험마다 기준 시각까지의 마지막 점검 가운데 조사를 시작한 적이 없는 것."""
+    last = (
+        select(DailyCheck.check_id)
+        .where(DailyCheck.as_of_at <= func.experiment.clock())
+        .ext(distinct_on(DailyCheck.experiment_id))
+        .order_by(DailyCheck.experiment_id, DailyCheck.target_date.desc())
+    )
+    investigated = exists().where(
+        InvestigationRow.check_id == DailyCheck.check_id, InvestigationRow.kind == "investigation"
+    )
+    checks = select(DailyCheck).where(DailyCheck.check_id.in_(last), ~investigated)
+    return list(session.scalars(checks.order_by(DailyCheck.experiment_id)))

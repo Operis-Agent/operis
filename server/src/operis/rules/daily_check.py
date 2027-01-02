@@ -73,6 +73,10 @@ def judge_day(facts: DayFacts, before: Streak, rule: CheckRule) -> CheckResult:
     return CheckResult("alert", declined, None, days, started_on, not before.alerted)
 
 
+def needs_investigation(status: str) -> bool:
+    return status in ("watch", "alert")
+
+
 def _has_signal(facts: DayFacts) -> bool:
     if facts.promo_diff is None or facts.nonpromo_diff is None:
         return False
