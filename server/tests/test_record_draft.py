@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import date, datetime, timedelta
+from typing import get_args
 
 import psycopg
 import pytest
@@ -11,7 +12,7 @@ from sqlalchemy import Connection
 from sqlalchemy.orm import Session
 from test_daily_check import KST, change_outside, conn, connection
 
-from operis.contracts.tool_result import Gap
+from operis.contracts.tool_result import EntryPath, Gap
 from operis.data_access.operis_db.orm import session_on
 from operis.data_access.operis_db.record_drafts import (
     RecordDraft,
@@ -21,7 +22,9 @@ from operis.data_access.operis_db.record_drafts import (
 )
 from operis.data_access.posong.connection import Scenario, set_as_of
 from operis.data_access.posong.experiment_days import ExperimentDay
+from operis.data_access.posong.products import experiment_products
 from operis.data_access.posong.sales_metrics import sales_metrics
+from operis.data_access.posong.view_metrics import compare_views
 from operis.worker import record_draft
 from operis.worker.record_draft import (
     DraftNumbers,
@@ -121,6 +124,33 @@ def test_missing_day_waits_until_its_record_is_confirmed(
     assert "1월 25일 11:00~18:00" in numbers.empty_reasons["entry_paths"]
 
 
+@pytest.mark.parametrize("connection", ["gap"], indirect=True)
+def test_later_confirmation_is_not_used(collect: Collect, conn: psycopg.Connection) -> None:
+    conn.execute(
+        "insert into experiment.excluded_days"
+        " (experiment_id, excluded_date, stream, reason, confirmed_by, confirmed_at)"
+        " values (1, '2027-01-26', 'order', '[예시]', 'test', '2027-02-04 09:01+09')"
+    )
+    with pytest.raises(MissingDaysError):
+        collect()
+
+
+def test_promo_product_without_start_price_is_counted(
+    collect: Collect, conn: psycopg.Connection
+) -> None:
+    conn.execute("set local session_replication_role = replica")
+    conn.execute(
+        "delete from catalog.sku_prices where sku_id in (select sku_id from catalog.skus"
+        " where product_id = (select min(product_id) from experiment.experiment_products"
+        " where role = 'promo'))"
+    )
+    conn.execute("set local session_replication_role = origin")
+
+    assert collect().empty_reasons["prices"] == (
+        "행사 상품 1개는 행사 시작 때의 가격 기록이 없어 기존 가격을 알 수 없음"
+    )
+
+
 def test_changed_condition_keeps_the_result_before_it(
     collect: Collect, conn: psycopg.Connection
 ) -> None:
@@ -129,27 +159,42 @@ def test_changed_condition_keeps_the_result_before_it(
 
     numbers = collect()
 
-    assert numbers.recommendation.hold_reasons == ("condition_changed",)
+    # 기록에 보이는 고객 수로 판단해, 필요한 21,971명에 모자란 것도 이유에 든다.
+    assert numbers.recommendation.hold_reasons == ("condition_changed", "not_enough_customers")
+    assert numbers.metrics["customers"] == {"a": 18_719, "b": 18_781}
     assert numbers.metrics["period"]["to"] == "2027-01-27"
     # 2.4까지 들어온 환불이 반영돼, 1.28 아침에 본 값(metrics.md 6절)과는 조금 다르다.
     set_as_of(conn, AFTER_END)
     before = sales_metrics(conn, 1, date(2027, 1, 27)).comparisons["nonpromo", "cumulative"]
     assert numbers.metrics["nonpromo"]["diff"] == before.diff
+    # 유입 수도 바뀌기 전날까지만 센다.
+    until = date(2027, 1, 27)
+    days = [until - timedelta(days=ago) for ago in range(7)]
+    promo = [p.id for p in experiment_products(conn, 1) if p.role == "promo"]
+    viewed = compare_views(conn, 1, days, until, {"all": (get_args(EntryPath), promo)})["all"]
+    assert numbers.funnel is not None
+    assert numbers.funnel["entry_paths"]["promo"]["all"] == {
+        "a": viewed.customers["A"],
+        "b": viewed.customers["B"],
+    }
     assert numbers.empty_reasons["results"] == ("1월 28일에 조건이 바뀌어 1월 27일까지의 결과")
     assert "price_errors" not in numbers.empty_reasons
 
 
-def test_condition_changed_from_the_start_has_no_result(
-    collect: Collect, conn: psycopg.Connection
+@pytest.mark.parametrize("hour", [0, 18])
+def test_condition_changed_on_the_first_day_has_no_result(
+    collect: Collect, conn: psycopg.Connection, hour: int
 ) -> None:
-    change_outside(conn, "banner", datetime(2027, 1, 21, 0, tzinfo=KST))
+    change_outside(conn, "banner", datetime(2027, 1, 21, hour, tzinfo=KST))
 
     numbers = collect()
 
     assert numbers.recommendation.hold_reasons == ("condition_changed",)
     assert numbers.metrics.keys() == {"unit"}
     assert numbers.funnel is None
-    assert {"results", "entry_paths"} <= numbers.empty_reasons.keys()
+    reason = "1월 21일에 조건이 바뀌어 그 전날까지의 결과가 없음"
+    assert numbers.empty_reasons["results"] == reason
+    assert numbers.empty_reasons["entry_paths"] == reason
 
 
 def test_change_after_the_end_is_ignored(collect: Collect, conn: psycopg.Connection) -> None:

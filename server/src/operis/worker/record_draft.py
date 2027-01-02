@@ -106,9 +106,11 @@ def collect_numbers(
         unpriced = promo_products_without_start_price(reader, experiment_id)
 
     total = at_end.comparisons.get(("total", "cumulative"))
+    # 기록에 남기는 고객 수와 권장의 이유가 어긋나지 않게 같은 날까지의 값으로 판단한다.
+    judged = shown or at_end
     facts = EndFacts(
-        n_a=at_end.n_a,
-        n_b=at_end.n_b,
+        n_a=judged.n_a,
+        n_b=judged.n_b,
         condition_changed=changed_on is not None,
         total_diff=total and total.diff,
         total_verdict=total and total.verdict,
@@ -120,7 +122,9 @@ def collect_numbers(
         approved.min_lift_amount,
     )
     reasons = {
-        "entry_paths": _views_reason(views, funnel is None),
+        "entry_paths": _no_result_reason(changed_on)
+        if changed_on is not None and shown is None
+        else _views_reason(views, funnel is None),
         "comparison_products": None
         if any(p.role == "comparison" for p in products)
         else "비교 상품을 고르지 않음",
@@ -196,8 +200,6 @@ def _count_viewers(
 
 def _views_reason(days: list[ExperimentDay], is_empty: bool) -> str | None:
     gaps = ", ".join(_gap_label(day) for day in days if day.gaps or not day.counted)
-    if not days:
-        return "행사를 시작할 때 이미 조건이 바뀌어 셀 수 없음"
     if is_empty:
         return "행동 기록이나 배정된 고객이 없어 유입 수를 셀 수 없음"
     return f"{gaps}의 행동 기록이 빠져 유입 수가 실제보다 적음" if gaps else None
@@ -212,11 +214,16 @@ def _gap_label(day: ExperimentDay) -> str:
     return f"{_day_label(day.day)} {start:%H:%M}~{last}"
 
 
+def _no_result_reason(changed_on: date) -> str:
+    return f"{_day_label(changed_on)}에 조건이 바뀌어 그 전날까지의 결과가 없음"
+
+
 def _results_reason(
     shown: SalesMetrics | None, days: list[date], changed_on: date | None
 ) -> str | None:
     if shown is None:
-        return "행사를 시작할 때 이미 조건이 바뀌어 계산할 수 없음"
+        assert changed_on is not None
+        return _no_result_reason(changed_on)
     if not shown.comparisons:
         return "주문이나 배정 기록이 없어 계산할 수 없음"
     notes: list[str] = []
