@@ -79,6 +79,16 @@ uv run --env-file .env alembic upgrade head
 
 - 구조를 바꿀 때는 `uv run alembic revision --rev-id 0006 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
 
+문서 검색을 쓸 때만 사내 문서를 넣는다. 문서는 저장소에 없고 팀에서 받는다. 다른 기능은 넣지 않아도 돌아간다.
+
+```bash
+cd server
+uv run --env-file .env python -m operis.ingestion.documents.load "문서폴더"
+```
+
+- 처음 한 번은 모델(2.3GB)을 내려받고, GPU가 없는 노트북에서 35분쯤 걸린다. 그다음부터는 바뀐 글만 새로 계산한다.
+- 전에 넣은 조각을 모두 지우고 새로 넣으므로 폴더에는 넣을 문서가 다 있어야 한다. 다섯 개 DB가 모두 켜져 있어야 한다.
+
 - 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
 - 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.
 - 시연 시계(`experiment.demo_clock`)는 넣는 순간부터 흐르므로 여기서 넣지 않는다. 시연을 시작할 때 넣는다([회사 DB](docs/common/company-db.md) 3절). `posong_demo_offset`의 덤프에는 2026년 12월 24일부터 흐르는 시계가 이미 들어 있다.
