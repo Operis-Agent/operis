@@ -10,7 +10,7 @@ from typing import get_args
 
 from pydantic import JsonValue
 
-from operis.agent.answer_check.code_checks import find_failures
+from operis.agent.answer_check.code_checks import _cited_rows, find_failures
 from operis.agent.llm.prompts import read_prompt
 from operis.contracts.answer_check import (
     AnswerCheckRequest,
@@ -172,6 +172,8 @@ def _overclaims(request: AnswerCheckRequest, run_id: int, call: _Call) -> list[F
         # 찾은 조항이 물은 것에 맞는지는 코드가 알 수 없어, 문서는 찾아봤으면 걸지 않는다.
         if tool == "none" or (tool == "company_documents" and _searched_documents(request)):
             continue
+        if tool == "stock" and _cites_unknown_stock(sentences[index], request):
+            continue
         reason = f"볼 수 있는 도구({tool})가 있는데 이유 없이 확인하지 못했다고 말했습니다."
         if index in found:
             found[index] = (f"{found[index][0]} {reason}", _ALL_ACTIONS)
@@ -187,10 +189,17 @@ def _says_not_seen(sentence: Sentence, request: AnswerCheckRequest) -> bool:
     # 이유를 적었으면 검사 2가 맞춰 본다. 다시 조회하지 않는 곳에서는 보지 않는다.
     if sentence.unverified_reason is not None or request.recorded_reasons is None:
         return False
-    if request.asker_role is not None and _LEFT_OUT.search(sentence.text):
+    text = _JUDGED.sub("", sentence.text)
+    if request.asker_role is not None and _LEFT_OUT.search(text):
         return False
     # 종류는 답을 쓰는 AI가 붙여 틀릴 수 있으므로 말로도 고른다.
-    return sentence.kind == "unverified" or bool(_NOT_SEEN.search(_JUDGED.sub("", sentence.text)))
+    return sentence.kind == "unverified" or bool(_NOT_SEEN.search(text))
+
+
+def _cites_unknown_stock(sentence: Sentence, request: AnswerCheckRequest) -> bool:
+    """재고 기록이 없는 상품은 조회해도 stockouts가 None이라, 모른다고 쓰는 것이 맞다."""
+    rows = _cited_rows(sentence, {query.query_no: query for query in request.queries})
+    return any((row.values or {}).get("stockouts", []) is None for row in rows)
 
 
 def _searched_documents(request: AnswerCheckRequest) -> bool:

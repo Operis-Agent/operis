@@ -251,7 +251,7 @@ def test_overclaim_gets_everything_the_answer_used(recorded: Any, is_draft: bool
         # 판단을 말한 것이다.
         ("A그룹만 줄어든 이유로 보지 않습니다.", "observed", False, False),
         ("품절은 원인으로 보지 않았습니다.", "observed", False, False),
-        ("품절은 원인으로 보지 않았고 가격은 확인하지 못했습니다.", "observed", True, False),
+        ("품절은 원인으로 보지 않았고 가격은 확인하지 못했습니다.", "observed", True, True),
         ("비교 니트는 A그룹이 적습니다.", "observed", False, False),
     ],
 )
@@ -302,6 +302,19 @@ def test_available_tool_must_be_used(tool: str, queries: list[Any], caught: bool
     result, _ = run(answer(NOT_SEEN, queries=queries), overclaim={"0": "ok"}, find_tool={"0": tool})
     assert found(result) == ([(0, "overclaim", ["requery", "mark_unverified"])] if caught else [])
     assert not caught or tool in (result.failures or [])[0].reason
+
+
+@pytest.mark.parametrize(
+    ("stockouts", "tool", "caught"),
+    [(None, "stock", False), ([], "stock", True), (None, "price_changes", True)],
+)
+def test_missing_stock_record_can_be_told(stockouts: Any, tool: str, caught: bool) -> None:
+    # 세트 상품은 재고를 조회해도 기록이 없어 늘 모른다(docs/investigation/flow.md 3절).
+    query = one_row("PRD-SET", stockouts=stockouts)
+    told = sentence("품절이 있었는지 알 수 없습니다.", "observed", (query.query_no, "PRD-SET"))
+    request = answer(told, queries=[query])
+    result, _ = run(request, overclaim={"0": "ok"}, find_tool={"0": tool})
+    assert (result.result == "fail") == caught
 
 
 @pytest.mark.parametrize("label", ["asserted", "overstated"])
