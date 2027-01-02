@@ -31,7 +31,7 @@ _SCALES = {
 }
 _NUMBER = r"\d+(?:,\d{3})*(?:\.\d+)?"
 _SCALE = rf"(?:(?:{'|'.join(_SCALES)})(?!큼))"  # '3만큼'의 만은 단위가 아니다
-_UNIT = rf"\s?(?:원|회|개|명|%|배|점|건|장|번|{_SCALE})"
+_UNIT = rf"\s?(?:원|회|개|명|%|배|점|건|장|번|시간|{_SCALE})"
 _TIMES = r"\s?배(?![너송정포치제경열관달분])"  # '배너', '배송'의 배는 배수가 아니다
 _CLOCK = r"(?:오[전후]\s?)?\d{1,2}시(?!간)(?:\s?\d{1,2}분)?"
 # 앞에서부터 먼저 맞는 것으로 읽으므로 순서가 뜻을 정한다.
@@ -79,7 +79,7 @@ class _Evidence:
     moments: list[Moment] = field(default_factory=list[Moment])
     as_of: list[Moment] = field(default_factory=list[Moment])
     codes: set[str] = field(default_factory=set[str])
-    texts: list[str] = field(default_factory=list[str])
+    phrases: list[str] = field(default_factory=list[str])
     labels: list[list[str]] = field(default_factory=list[list[str]])  # 조항 이름표를 /로 나눈 것
 
     def add(self, value: JsonValue, key: str = "") -> None:
@@ -96,7 +96,6 @@ class _Evidence:
             self.numbers.append(abs(Decimal(str(value))))
 
     def _add_text(self, text: str, *, is_end: bool) -> None:
-        self.texts.append(text)
         for said in _read(text):
             if said.number is not None:
                 self.numbers.append(said.number)
@@ -106,10 +105,14 @@ class _Evidence:
                     self.moments.append(_day_before(said.moment))
             if said.kind == "code":
                 self.codes.add(said.text)
+            if said.kind == "phrase":
+                self.phrases.append(said.text)
 
     def has(self, said: _Said) -> bool:
         if said.kind == "phrase":
-            return any(said.text in text for text in self.texts)
+            # '제21조의2 제1항'은 '21조의2'의 근거지만 '1.5배'는 '5배'의 근거가 아니다.
+            whole = re.compile(rf"(?<![\d.,]){re.escape(said.text)}(?!\d)")
+            return any(whole.search(phrase) for phrase in self.phrases)
         if said.kind == "code":
             return said.text in self.codes
         if said.kind == "clause":
@@ -208,7 +211,7 @@ def _read(text: str) -> Iterator[_Said]:
     # 저장된 조사는 '1.25 13:00'으로 적는다. 시각이 뒤따르면 날짜다.
     text = re.sub(r"(?<![\d.,/])(\d{1,2})[./](\d{1,2})(?=\s+\d{1,2}시(?!간))", r"\1월 \2일", text)
     # '21~27일'은 '21일~27일'이다.
-    text = re.sub(r"(?<![\d.,/-])(\d{1,2})\s?[~∼–-]\s?(?=\d{1,2}([일시]))", r"\1\2~", text)
+    text = re.sub(r"(?<![\d.,/-])(\d{1,2})\s?[~∼–-]\s?(?=\d{1,2}(일|시(?!간)))", r"\1\2~", text)
     # '약'은 줄여 쓴 값에만 뜻이 있다. 남겨 두면 '약 2배', '약 9시'의 숫자를 보통 값으로 읽는다.
     text = re.sub(rf"약\s?(?={_NUMBER}{_TIMES}|\d+분의\s?\d|\d{{1,2}}시(?!간))", "", text)
     # '오후 1시부터 4시 30분까지'의 4시도 오후다.
