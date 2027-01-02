@@ -104,7 +104,7 @@ def split_document(path: Path) -> list[Chunk]:
     """결재가 끝나지 않은 품의서는 빈 목록을 준다."""
     try:
         blocks = extract_blocks(path)
-        info = _cover(blocks)
+        info = {row[0]: row[1] for row in _cover(blocks) if len(row) == 2}
         step = info.get("결재 단계", "확정")
         if step.startswith("검토 중"):
             _logger.info("결재가 끝나지 않아 넣지 않는다: %s", path.name)
@@ -117,10 +117,9 @@ def split_document(path: Path) -> list[Chunk]:
         raise ValueError(f"{path.name}: {error}") from error
 
 
-def _cover(blocks: list[Block]) -> dict[str, str]:
+def _cover(blocks: list[Block]) -> list[list[str]]:
     """제목 아래의 표. 문서 번호, 판, 시행일, 보안 등급이 적혀 있다."""
-    table = next((block for block in blocks if not isinstance(block, str)), [])
-    return {row[0]: row[1] for row in table if len(row) == 2}
+    return next((block for block in blocks if not isinstance(block, str)), [])
 
 
 def _read_label(blocks: list[Block], info: dict[str, str]) -> Label:
@@ -177,6 +176,8 @@ def _korean_date(pattern: str, text: str, name: str) -> date:
 
 def _sections(blocks: list[Block]) -> list[_Section]:
     sections = [_Section("문서 정보", "문서 정보", "문서 정보", is_article=False)]
+    cover = _cover(blocks)
+    last = (0, 1)
     for block in blocks[1:]:
         if isinstance(block, Heading):
             number = _NUMBERED_HEADING.match(block)
@@ -184,15 +185,20 @@ def _sections(blocks: list[Block]) -> list[_Section]:
             key = re.sub(r"[-.]", "/", clause) if clause[0].isdigit() and number else clause
             sections.append(_Section(key, clause, str(block), is_article=False))
         elif isinstance(block, str) and (article := _ARTICLE.match(block)):
+            # 본문에서 다른 조를 가리키는 글이 줄 앞에 오면 조 제목과 모양이 같다.
+            now = (int(article[2]), int((article[3] or "의1")[1:]))
+            if now not in ((last[0] + 1, 1), (last[0], last[1] + 1)):
+                raise ValueError(f"조 번호가 이어지지 않는다: {block[:20]}")
+            last = now
             section = _Section(
                 article[2] + (article[3] or ""), article[1], article[0], is_article=True
             )
             if rest := block[article.end() :].strip():
                 section.blocks.append(rest)
             sections.append(section)
-        elif len(sections) == 1 and not isinstance(block, str):
+        elif len(sections) == 1 and block is cover:
             # 표지의 표에는 머리줄이 없다.
-            sections[0].blocks.extend(": ".join(row) for row in block)
+            sections[0].blocks.extend(": ".join(row) for row in cover)
         else:
             sections[-1].blocks.append(block)
     # 서명란에는 대표자 이름, 주소, 사업자등록번호만 있다.
@@ -247,6 +253,8 @@ def _record_chunk(label: Label, header: list[str], row: list[str]) -> Chunk:
     values = dict(zip(header, row, strict=True))
     clause = row[0]
     if header[0] == "계약 ID":
+        if missing := {"브랜드 ID", "버전", "적용 기간"} - values.keys():
+            raise ValueError(f"계약 표에 칸이 없다: {', '.join(sorted(missing))}")
         # 브랜드마다 코드를 나눠야 시행 중인 계약이 브랜드마다 하나씩 나온다.
         label = replace(
             label,
@@ -256,7 +264,7 @@ def _record_chunk(label: Label, header: list[str], row: list[str]) -> Chunk:
         )
         clause = f"계약 ID {row[0]}"
         # 문서를 쓴 날의 상태라 기준 날짜와 어긋난다.
-        del values["상태"]
+        values.pop("상태", None)
     text = _row_line(list(values), list(values.values()))
     return Chunk(
         label=label,

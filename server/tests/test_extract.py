@@ -10,7 +10,7 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.styles.style import ParagraphStyle
 
-from operis.ingestion.documents.extract import Heading, _join_lines, extract_blocks
+from operis.ingestion.documents.extract import Heading, _join_lines, _join_paragraph, extract_blocks
 
 
 def text_at(x: int, y: int, text: str, size: int = 10) -> str:
@@ -109,6 +109,20 @@ def test_pdf_joins_lines_of_a_paragraph(tmp_path: Path) -> None:
         "Next title",
     ]
     assert [isinstance(block, Heading) for block in blocks] == [True, False, False, False, True]
+
+
+@pytest.mark.parametrize("tag", ["ins", "del", "moveTo", "sdt"])
+def test_word_text_that_would_be_skipped_stops(tmp_path: Path, tag: str) -> None:
+    document = docx.Document()
+    document.add_paragraph("기한은 7일이다.")._p.append(parse_xml(f"<w:{tag} {nsdecls('w')}/>"))
+    document.save(str(tmp_path / "a.docx"))
+    with pytest.raises(ValueError, match="변경 내용 추적이나 콘텐츠 컨트롤"):
+        extract_blocks(tmp_path / "a.docx")
+
+
+def test_only_list_marks_start_a_new_paragraph() -> None:
+    assert _join_paragraph("기록할", "것. 그 밖에는") == "기록할 것. 그 밖에는"
+    assert _join_paragraph("나. 둘째", "다. 셋째") is None
 
 
 def test_pdf_joins_a_table_that_crosses_pages(tmp_path: Path) -> None:
