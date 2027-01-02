@@ -6,12 +6,16 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic",
     "fastapi",
+    "jsonschema",
+    "langchain-google-genai>=4.6.1",
     "langgraph",
     "pdfplumber",
     "procrastinate==3.12.0",
     "psycopg[binary]",
     "python-docx",
+    "sentence-transformers",
     "sqlalchemy",
+    "torch",
     "uvicorn",
 ]
 
@@ -22,6 +26,7 @@ dev = [
     "pyright",
     "pytest",
     "ruff",
+    "types-jsonschema",
 ]
 
 [build-system]
@@ -30,6 +35,15 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/operis"]
+
+# 리눅스의 보통 torch는 쓰지 않는 GPU용 파일까지 받는다.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
 
 [tool.alembic]
 script_location = "%(here)s/src/operis/data_access/operis_db/migrations"
@@ -55,7 +69,13 @@ include_external_packages = true
 name = "api는 agent, worker, ingestion과 LLM을 부르지 않는다"
 type = "forbidden"
 source_modules = ["operis.api"]
-forbidden_modules = ["operis.agent", "operis.worker", "operis.ingestion", "langgraph"]
+forbidden_modules = [
+    "operis.agent",
+    "operis.worker",
+    "operis.ingestion",
+    "langgraph",
+    "langchain_google_genai",
+]
 
 [[tool.importlinter.contracts]]
 name = "worker는 api와 ingestion을 부르지 않는다"
@@ -115,6 +135,7 @@ forbidden_modules = [
     "operis.ingestion",
     "operis.data_access",
     "langgraph",
+    "langchain_google_genai",
     "psycopg",
     "sqlalchemy",
 ]

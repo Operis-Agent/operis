@@ -2,14 +2,19 @@
 
 import asyncio
 import logging
+import os
 import signal
 import sys
 from typing import get_args
 
 from procrastinate import App
 
+from operis.data_access.documents.embed import load_model
+from operis.data_access.operis_db.orm import operis_session
 from operis.data_access.operis_db.queue import QueueName, queue_app
+from operis.data_access.operis_db.retention import purge_expired
 from operis.data_access.posong.connection import Scenario
+from operis.worker.daily_check import check_and_enqueue
 
 logger = logging.getLogger(__name__)
 
@@ -18,10 +23,34 @@ CONCURRENCY: dict[QueueName, int] = {"check": 1, "ai": 2}
 
 
 def add_tasks(app: App, scenario: Scenario) -> None:
-    """worker가 실행할 작업을 더한다. 결과는 작업을 꺼낸 scenario의 DB에 저장한다.
+    """worker가 실행할 작업을 더한다. 결과는 작업을 꺼낸 scenario의 DB에 저장한다."""
 
-    아직 점검과 조사가 없어 비어 있다. 만들면 여기에 더한다.
-    """
+    # timestamp는 라이브러리가 넣는 예정 시각이다. 점검할 날은 기준 시각으로 정하므로 쓰지 않는다.
+    @app.task(name="daily_check", queue="check", queueing_lock="daily_check")
+    def daily_check(timestamp: int) -> None:
+        try:
+            try:
+                for check in check_and_enqueue(scenario):
+                    logger.info("%s %s %s", scenario, check.target_date, check.result.status)
+            finally:
+                # 점검이 실패해도 보관 기간이 지난 기록은 지운다.
+                with operis_session(scenario) as session:
+                    logger.info("%s 지난 고객별 기록 %d건을 지움", scenario, purge_expired(session))
+        except Exception:
+            # 라이브러리가 남기는 오류에는 어느 DB인지가 없다.
+            logger.error("%s의 매일 점검을 끝내지 못함", scenario)
+            raise
+
+    if _daily_check_enabled():
+        # 한국 시간 오전 7시. 두 worker가 모두 넣으려 해도 DB가 같은 시각의 작업을 하나만 받는다.
+        app.periodic(cron="0 22 * * *")(daily_check)
+
+
+def _daily_check_enabled() -> bool:
+    value = os.environ.get("DAILY_CHECK_ENABLED", "false")
+    if value not in ("true", "false"):
+        raise ValueError(f"DAILY_CHECK_ENABLED는 true나 false로 적습니다: {value}")
+    return value == "true"
 
 
 async def run_worker(queue: QueueName) -> None:
@@ -72,6 +101,13 @@ def _hide_job_values(record: logging.LogRecord) -> bool:
 
 
 def main(queue: QueueName) -> None:
+    if queue == "ai":
+        try:
+            load_model()
+        except Exception:
+            # 문서를 찾지 않는 작업은 모델 없이도 할 수 있다.
+            logger.exception("문서 검색 모델을 불러오지 못함. 문서를 찾을 때 다시 불러온다")
+
     async def run() -> None:
         task = asyncio.current_task()
         assert task is not None
