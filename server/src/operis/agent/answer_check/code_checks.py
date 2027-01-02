@@ -57,16 +57,10 @@ def find_failures(request: AnswerCheckRequest) -> list[Failure]:
         return [Failure(sentence_index=None, check="confidential", reason=hidden, actions=[])]
 
     queries: Queries = {query.query_no: query for query in request.queries}
-    product_names = [
-        name
-        for query in request.queries
-        if isinstance(query, ToolResult)
-        for name in (query.product_names or {}).values()
-    ]
     failures: list[Failure] = []
     for index, sentence in enumerate(request.sentences):
         problems: dict[CheckName, str | None] = {
-            "number_mismatch": number_problem(sentence, queries, product_names),
+            "number_mismatch": number_problem(sentence, queries),
             "no_evidence": _evidence_problem(sentence, queries, request.recorded_reasons or []),
             "unsupported_permission": _permission_problem(sentence, queries),
         }
@@ -126,9 +120,9 @@ def _reason_problem(
     if reason is None:
         return None  # 볼 수 있는 도구가 정말 없었는지는 검사 6의 ④가 본다.
 
-    cited = [(query, ref.row_key) for ref in sentence.refs if (query := queries.get(ref.query_no))]
-    results = [query for query, _ in cited if isinstance(query, ToolResult)]
-    rows = [row for query, row_key in cited for row in _rows(query) if row.row_key == row_key]
+    cited = [queries.get(ref.query_no) for ref in sentence.refs]
+    results = [query for query in cited if isinstance(query, ToolResult)]
+    rows = _cited_rows(sentence, queries)
     # 저장된 조사의 후보 줄에 적힌 이유. 그 조회의 상태는 ok라서 줄의 이유와 맞춰 본다.
     saved = [why for row in rows if (why := (row.values or {}).get("unverified_reason"))]
     if reason in saved:
@@ -148,14 +142,21 @@ def _reason_problem(
 def _permission_problem(sentence: Sentence, queries: Queries) -> str | None:
     if not _ALLOWING.search(_NOT_ALLOWING.sub("", sentence.text)):
         return None
-    for ref in sentence.refs:
-        query = queries.get(ref.query_no)
-        for row in _rows(query) if query else []:
-            is_current = (row.values or {}).get("is_current") is True
-            if row.row_key == ref.row_key and is_current:
-                if not row.row_key.startswith(_WORK_RECORDS):
-                    return None
+    for row in _cited_rows(sentence, queries):
+        is_current = (row.values or {}).get("is_current") is True
+        if is_current and not row.row_key.startswith(_WORK_RECORDS):
+            return None
     return "허용된다고 말했지만 지금 시행 중인 조항이 붙어 있지 않습니다."
+
+
+def _cited_rows(sentence: Sentence, queries: Queries) -> list[ResultRow]:
+    return [
+        row
+        for ref in sentence.refs
+        if (query := queries.get(ref.query_no))
+        for row in _rows(query)
+        if row.row_key == ref.row_key
+    ]
 
 
 def _rows(query: ToolResult | InvestigationReceipt) -> list[ResultRow]:

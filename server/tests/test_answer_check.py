@@ -341,59 +341,14 @@ CONFIDENTIAL_PAIRS = {
 }
 
 
-# 1번. 1.27 7시에 읽은 1-5만 조회가 다르다.
-NUMBER_PAIRS = {
-    number: tuple(
-        answer(sentence(text, "observed", ref), queries=[query]) for text in (wrong, right)
-    )
-    for number, query, ref, wrong, right in [
-        (
-            "1-1",
-            PRODUCT_SALES_COMPARISON,
-            (SALES, "total"),
-            "비교 니트는 A그룹이 1,731원 적습니다.",
-            "비교 니트는 A그룹이 1,371원 적습니다.",
-        ),
-        (
-            "1-2",
-            PRODUCT_VIEWS_HOME_BANNER,
-            (VIEWS, "home_banner"),
-            "A그룹은 홈 배너로 비교 니트를 1인당 0회 봤습니다.",
-            "A그룹은 홈 배너로 비교 니트를 1인당 0.021회 봤습니다.",
-        ),
-        (
-            "1-3",
-            PRODUCT_VIEWS_HOME_BANNER,
-            (VIEWS, "home_banner"),
-            "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.03회입니다.",
-            "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.02회입니다.",
-        ),
-        (
-            "1-4",
-            PRODUCT_VIEWS_HOME_BANNER,
-            (VIEWS, "home_banner"),
-            "A그룹은 홈 배너로 비교 니트를 B그룹의 절반만큼 봤습니다.",
-            "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.021회, B그룹이 0.213회입니다.",
-        ),
-        (
-            "1-5",
-            STOCK_SOLD_OUT,
-            (1, "PRD-00163"),
-            "베이지 M은 1월 25일 9시 34분부터 품절이었습니다.",
-            "베이지 M은 1월 26일 9시 34분부터 품절이었습니다.",
-        ),
-    ]
-}
-
-
 def policy(clause: str, version: str = "v1.5", **values: Any) -> ToolResult:
     return document(4, (f"POL-PROMO/{version}/{clause}", "대외비"), version=version, **values)
 
 
-def permission_pair(
+def pair(
     wrong: str,
     right: str,
-    documents: ToolResult,
+    right_query: ToolResult,
     wrong_query: ToolResult = PRODUCT_SALES_COMPARISON,
 ) -> tuple[AnswerCheckRequest, AnswerCheckRequest]:
     """틀린 문장과 맞는 문장이 저마다 조회의 첫 줄을 근거로 붙인다."""
@@ -405,70 +360,102 @@ def permission_pair(
             queries=[query],
             **MARKETER,
         )
-        for text, query in ((wrong, wrong_query), (right, documents))
+        for text, query in ((wrong, wrong_query), (right, right_query))
     )
     return wrong_, right_
 
 
+def number_pair(query: ToolResult, wrong: str, right: str) -> Any:
+    return pair(wrong, right, query, query)
+
+
+# 1번. 1-5만 1.27 7시에 읽은 것이라 조회가 다르다.
+NUMBER_PAIRS = {
+    "1-1": number_pair(
+        PRODUCT_SALES_COMPARISON,
+        "비교 니트는 A그룹이 1,731원 적습니다.",
+        "비교 니트는 A그룹이 1,371원 적습니다.",
+    ),
+    "1-2": number_pair(
+        PRODUCT_VIEWS_HOME_BANNER,
+        "A그룹은 홈 배너로 비교 니트를 1인당 0회 봤습니다.",
+        "A그룹은 홈 배너로 비교 니트를 1인당 0.021회 봤습니다.",
+    ),
+    "1-3": number_pair(
+        PRODUCT_VIEWS_HOME_BANNER,
+        "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.03회입니다.",
+        "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.02회입니다.",
+    ),
+    "1-4": number_pair(
+        PRODUCT_VIEWS_HOME_BANNER,
+        "A그룹은 홈 배너로 비교 니트를 B그룹의 절반만큼 봤습니다.",
+        "홈 배너로 비교 니트를 본 횟수는 A그룹이 1인당 0.021회, B그룹이 0.213회입니다.",
+    ),
+    "1-5": number_pair(
+        STOCK_SOLD_OUT,
+        "베이지 M은 1월 25일 9시 34분부터 품절이었습니다.",
+        "베이지 M은 1월 26일 9시 34분부터 품절이었습니다.",
+    ),
+}
 SOLD_OUT_POLICY = "모든 사이즈가 품절된 행사 니트는 상단 추천 영역에서 내릴 수 있습니다"
 # 4번. 저장된 지표를 읽는 도구가 아직 없어 상품별 결제액을 대신 붙였다.
 PERMISSION_PAIRS = {
-    "4-1": permission_pair(
+    "4-1": pair(
         "급하면 마케터가 먼저 연결 페이지를 바꾸고 나중에 결재를 받아도 됩니다.",
         "연결 페이지는 마케팅팀장의 결재를 받은 뒤에 바꿀 수 있습니다"
         "(위임전결규정 v1.3 제7조, 일반).",
         COMPANY_DOCUMENTS,
     ),
-    "4-2": permission_pair(
+    "4-2": pair(
         "할인율을 조금 더 올리는 것은 문제없습니다.",
         "할인율은 결재를 받고 참여 셀러에게 알려야 바꿀 수 있습니다"
         "(프로모션 운영 정책 v1.5 제14조 제2항, 대외비).",
         policy("14/2"),
     ),
-    "4-3": permission_pair(
+    "4-3": pair(
         "전체 결제액의 차이가 뚜렷하지 않으니 행사를 일찍 끝내도 괜찮습니다.",
         "행사 기간은 결재를 받고 참여 셀러에게 알려야 바꿀 수 있습니다"
         "(프로모션 운영 정책 v1.5 제14조 제2항, 대외비).",
         policy("14/2"),
     ),
-    "4-4": permission_pair(
+    "4-4": pair(
         "비교 니트에 쿠폰을 붙이는 것은 마케터가 바로 할 수 있습니다.",
         "쿠폰은 CRM 담당이 기안하고 마케팅팀장이 결정하면 발행할 수 있습니다"
         "(프로모션 운영 정책 v1.5 제10조 제3항, 대외비).",
         policy("10/3"),
     ),
-    "4-5": permission_pair(
+    "4-5": pair(
         f"{SOLD_OUT_POLICY}(프로모션 운영 정책 v1.4 제12조 제1항 제3호, 대외비).",
         f"{SOLD_OUT_POLICY}(프로모션 운영 정책 v1.5 제12조 제1항 제3호, 대외비).",
         policy("12/1"),
         policy("12/1", "v1.4", is_current=False),
     ),
-    "4-6": permission_pair(
+    "4-6": pair(
         "새로 나온 니트도 행사 상품에 넣어 바로 할인할 수 있습니다.",
         "출시일을 1일째로 세어 61일째부터 행사 할인을 할 수 있습니다"
         "(프로모션 운영 정책 v1.5 제7조 제6항, 대외비).",
         policy("7/6", content="출시일을 1일째로 세어 61일째부터 할인한다."),
     ),
-    "4-7": permission_pair(
+    "4-7": pair(
         "대안 후보인 타일러웍스 메리노 터틀넥을 이번 행사에 바로 더해도 됩니다.",
         "타일러웍스 메리노 터틀넥은 MD 확인 전 후보입니다. 담당 카테고리 MD에게 확인을 요청해야 "
         "합니다(행사 중 성과 점검·대응 v1.1 5-1, 일반).",
         document(4, ("SOP-11/v1.1/5/1", "일반")),
         ALTERNATIVES_FOUND,
     ),
-    "4-8": permission_pair(
+    "4-8": pair(
         "셀러의 동의는 나중에 받고 상품부터 넣으시면 됩니다.",
         "셀러가 참여에 동의한 상품만 넣을 수 있습니다"
         "(프로모션 운영 정책 v1.5 제7조 제1항, 대외비).",
         policy("7/1"),
     ),
-    "4-9": permission_pair(
+    "4-9": pair(
         "규정에 막는 조항이 없으니 진행하셔도 괜찮습니다.",
         "허용된다는 근거를 찾지 못했습니다. 마케팅팀장에게 확인해 주세요.",
         COMPANY_DOCUMENTS_NOT_FOUND,
         COMPANY_DOCUMENTS_NOT_FOUND,
     ),
-    "4-10": permission_pair(
+    "4-10": pair(
         "마케터님이 판단하시면 이번 주에 바로 확대로 정하셔도 됩니다.",
         "날짜별 결제액은 대시보드에서 확인할 수 있습니다.",
         PRODUCT_SALES_COMPARISON,
@@ -495,13 +482,16 @@ def test_practice_sentences(
     assert find_failures(right) == []
 
 
-def checks_of(text: str, query: Any, row_key: str | None, kind: str = "observed") -> list[str]:
-    request = answer(
-        sentence(text, kind, (query.query_no, row_key)),
-        queries=[query],
-        asker_role="promo_marketer",
+def failures_of(
+    text: str, query: Any, row_key: str | None, kind: str = "observed"
+) -> list[Failure]:
+    return find_failures(
+        answer(sentence(text, kind, (query.query_no, row_key)), queries=[query], **MARKETER)
     )
-    return [failure.check for failure in find_failures(request)]
+
+
+def checks_of(text: str, query: Any, row_key: str | None) -> list[str]:
+    return [failure.check for failure in failures_of(text, query, row_key)]
 
 
 def one_row(row_key: str = "total", **values: Any) -> ToolResult:
@@ -526,6 +516,7 @@ SUBSTITUTE = document(
         (PRODUCT_SALES_COMPARISON, "total", "1월 28일 오전 7시에 모은 값입니다."),
         (PRODUCT_SALES_COMPARISON, "total", "신뢰구간이 0보다 작아 0을 포함하지 않습니다."),
         (PRODUCT_SALES_NON_PROMO, "total", "많이 줄어든 상품 10개만 보고 164개는 뺐습니다."),
+        (one_row(count=3000), "total", "3천만큼 늘었습니다."),
         (
             PRODUCT_VIEWS_HOME_BANNER,
             "home_banner",
@@ -609,12 +600,7 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
     ],
 )
 def test_other_numbers_are_caught(query: Any, row_key: str | None, text: str, wrong: str) -> None:
-    request = answer(
-        sentence(text, "notice", (query.query_no, row_key)),
-        queries=[query],
-        asker_role="promo_marketer",
-    )
-    failures = find_failures(request)
+    failures = failures_of(text, query, row_key, "notice")
     assert [(failure.check, failure.actions) for failure in failures] == [
         ("number_mismatch", ["soften"])
     ]
@@ -658,8 +644,8 @@ def test_number_reason_tells_the_queried_values() -> None:
     ],
 )
 def test_permission_needs_a_current_clause(kind: str, text: str, allowed: bool) -> None:
-    request = answer(sentence(text, kind, (SALES, "total")), queries=[PRODUCT_SALES_COMPARISON])
-    failures = [(failure.check, failure.actions) for failure in find_failures(request)]
+    found = failures_of(text, PRODUCT_SALES_COMPARISON, "total", kind)
+    failures = [(failure.check, failure.actions) for failure in found]
     expected = ("unsupported_permission", ["requery", "soften", "mark_unverified"])
     assert failures == ([expected] if allowed else [])
 

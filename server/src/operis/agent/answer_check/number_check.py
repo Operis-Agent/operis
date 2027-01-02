@@ -4,7 +4,7 @@
 """
 
 import re
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from decimal import Decimal
@@ -29,8 +29,8 @@ _SCALES = {
     "백": 100,
 }
 _NUMBER = r"\d+(?:,\d{3})*(?:\.\d+)?"
-_SCALE = r"(?:천만|백만|십만|억|만(?!큼)|천|백)"
-_UNIT = r"\s?(?:원|회|개|명|%|배|점|건|장|번|억|만|천|백)"
+_SCALE = rf"(?:(?:{'|'.join(_SCALES)})(?!큼))"  # '3만큼'의 만은 단위가 아니다
+_UNIT = rf"\s?(?:원|회|개|명|%|배|점|건|장|번|{_SCALE})"
 _CLOCK = r"(?:오[전후]\s?)?\d{1,2}시(?!간)(?:\s?\d{1,2}분)?"
 # 앞에서부터 먼저 맞는 것으로 읽으므로 순서가 뜻을 정한다.
 _TOKEN = re.compile(
@@ -39,16 +39,16 @@ _TOKEN = re.compile(
     (?P<skip>1\s?(?:[인명]당|인\b)|95%\s?(?:신뢰|구간|확률|수준)|제\s?\d+[호장]
         |(?<![\d.,])0(?:보다|[을를이가에]\s?(?:포함|들|걸|사이|아니|아닌|아닙)))
     # 글에 그대로 있어야 하는 말. 조항 이름표에는 '조의2'가 없어 법 조항을 옮긴 글과 견준다.
-    |(?P<phrase>제?\s?\d+조의\s?\d+(?:\s?제\s?\d+항)?|절반|반토막|(?<![가-힣])반으로|갑절|곱절|\d+분의\s?\d+
+    |(?P<phrase>(?:제\s?)?\d+조의\s?\d+(?:\s?제\s?\d+항)?|절반|반토막|(?<![가-힣])반으로|갑절|곱절|\d+분의\s?\d+
         |(?:(?<![가-힣])[두세네몇]|{_NUMBER})\s?배(?![너송정포치제경열관달분]))
     |(?P<clause>(?:제\s?)?\d+조(?!각|\s?원)(?:\s?제?\s?\d+항)?|제\s?\d+항
         |(?<![A-Za-z0-9])[vV]\d+(?:\.\d+)*
         |(?<![\d,./~-])\d{{1,2}}-\d{{1,2}}(?!\d|[,./~-]\d))
     |(?P<code>(?<![A-Za-z0-9])(?=[A-Za-z0-9.-]*\d)
-        (?:[A-Za-z][A-Za-z0-9]*|\d+[A-Za-z]+[A-Za-z0-9]*)(?:[.-][A-Za-z0-9]+)*)
+        \d*[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)
     |(?P<moment>(?<![\d.,])
-        (?:(?:\d{{4}}년(?:\s?\d{{1,2}}월)?|\d{{1,2}}월)(?:\s?\d{{1,2}}일)?(?:\s?{_CLOCK})?
-        |\d{{1,2}}일(?:\s?{_CLOCK})?|{_CLOCK})(?:\s?(?:기준|집계|현재))?)
+        (?:(?:(?:\d{{4}}년(?:\s?\d{{1,2}}월)?|\d{{1,2}}월)(?:\s?\d{{1,2}}일)?|\d{{1,2}}일)
+        (?:\s?{_CLOCK})?|{_CLOCK})(?:\s?(?:기준|집계|현재))?)
     |(?P<short>(?<![\d.,/])(?:1[0-2]|0?[1-9])[./](?:3[01]|[12]\d|0?[1-9])(?!\d|[.,]\d|{_UNIT}))
     # '2026 겨울 니트 기획전'처럼 '년' 없이 적은 해
     |(?P<year>(?<![\d.,])20\d\d(?!\d|[.,]\d|{_UNIT}))
@@ -141,13 +141,8 @@ class _Evidence:
         return ", ".join(dict.fromkeys(known + ["/".join(label) for label in self.labels]))
 
 
-def number_problem(
-    sentence: Sentence, queries: Queries, product_names: Iterable[str]
-) -> str | None:
-    """product_names는 이번에 조회한 상품 모두의 이름이다. 이름에 든 숫자(26W)를 막지 않게 한다."""
+def number_problem(sentence: Sentence, queries: Queries) -> str | None:
     evidence = _gather(sentence, queries)
-    for name in product_names:
-        evidence.add(name)
     wrong = [said.text for said in _read(sentence.text) if not evidence.has(said)]
     if not wrong:
         return None
@@ -166,19 +161,26 @@ def _gather(sentence: Sentence, queries: Queries) -> _Evidence:
         for row in query.rows:
             if row.row_key == ref.row_key:
                 evidence.codes |= {said.text for said in _read(row.row_key) if said.kind == "code"}
-                evidence.add(row.values)
-                evidence.add(row.diff and row.diff.model_dump(mode="json"))
+                evidence.add(row.model_dump(mode="json", include={"values", "diff"}))
                 if len(label := row.row_key.split("/")) > 2:
                     evidence.labels.append(label)
-        # 찾을 말에는 마케터가 적은 숫자가 들어 있다. 조회한 값이 아니다.
-        unread = ("search_texts", "experiment_id")
-        evidence.add({key: each for key, each in query.conditions.items() if key not in unread})
-        evidence.add([gap.model_dump(mode="json") for gap in query.gaps or []])
-        evidence.add(query.next_action)
+        evidence.add(
+            query.model_dump(
+                mode="json",
+                include={"conditions", "gaps", "next_action"},
+                # 찾을 말에는 마케터가 적은 숫자가 들어 있다. 조회한 값이 아니다.
+                exclude={"conditions": {"search_texts", "experiment_id"}},
+            )
+        )
         if query.as_of:
-            evidence.as_of += [
-                said.moment for said in _read(query.as_of.isoformat()) if said.moment
-            ]
+            evidence.as_of.append(_moment(f"{query.as_of:%Y년 %m월 %d일 %H시 %M분}"))
+
+    # 이름에 든 숫자(26W)를 막지 않게 이번에 조회한 상품 모두의 이름을 넣는다.
+    names: dict[str, JsonValue] = {}
+    for query in queries.values():
+        if isinstance(query, ToolResult):
+            names |= query.product_names or {}
+    evidence.add(names)
     return evidence
 
 
@@ -201,7 +203,7 @@ def _read(text: str) -> Iterator[_Said]:
         text,
     )
     for found in _TOKEN.finditer(text):
-        kind, word = str(found.lastgroup), found.group().strip()
+        kind, word = str(found.lastgroup), found.group()
         if kind == "moment":
             moment = _moment(word)
             alone = len(moment) == 1 and ("일" in moment or "년" in moment)
