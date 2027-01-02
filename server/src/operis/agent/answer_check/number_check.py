@@ -105,18 +105,20 @@ class _Evidence:
                     self.moments.append(_day_before(said.moment))
             if said.kind == "code":
                 self.codes.add(said.text)
-            if said.kind == "phrase":
+            # 판(v1.4)은 넣지 않는다. 조항의 글에 적힌 옛 판이 지금 판의 근거가 된다.
+            if said.kind == "phrase" or (said.kind == "clause" and said.text[0] not in "vV"):
                 self.phrases.append(said.text)
 
     def has(self, said: _Said) -> bool:
-        if said.kind == "phrase":
-            # '제21조의2 제1항'은 '21조의2'의 근거지만 '1.5배'는 '5배'의 근거가 아니다.
-            whole = re.compile(rf"(?<![\d.,]){re.escape(said.text)}(?!\d)")
-            return any(whole.search(phrase) for phrase in self.phrases)
         if said.kind == "code":
             return said.text in self.codes
-        if said.kind == "clause":
-            return any(_is_label_of(said.text, label) for label in self.labels)
+        if said.kind == "clause" and any(_is_label_of(said.text, label) for label in self.labels):
+            return True
+        if said.kind in ("phrase", "clause"):
+            # '제21조 제1항'은 '21조'의 근거다.
+            # '1.5배'는 '5배'의, '제21조의2'는 '21조'의 근거가 아니다.
+            whole = re.compile(rf"(?<![\d.,]){re.escape(said.text)}(?!\d|의)")
+            return any(whole.search(phrase) for phrase in self.phrases)
         return self._has_number(said) or self._has_moment(said)
 
     def _has_number(self, said: _Said) -> bool:
