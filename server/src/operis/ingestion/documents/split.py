@@ -102,12 +102,15 @@ def split_folder(folder: Path) -> list[Chunk]:
 
 def split_document(path: Path) -> list[Chunk]:
     """결재가 끝나지 않은 품의서는 빈 목록을 준다."""
-    blocks = extract_blocks(path)
     try:
+        blocks = extract_blocks(path)
         info = _cover(blocks)
-        if info.get("결재 단계", "").startswith("검토 중"):
+        step = info.get("결재 단계", "확정")
+        if step.startswith("검토 중"):
             _logger.info("결재가 끝나지 않아 넣지 않는다: %s", path.name)
             return []
+        if not step.startswith("확정"):
+            raise ValueError(f"확정되지 않은 결재 단계다: {step}")
         label = _read_label(blocks, info)
         return [chunk for section in _sections(blocks) for chunk in _split_section(label, section)]
     except ValueError as error:
@@ -197,6 +200,8 @@ def _sections(blocks: list[Block]) -> list[_Section]:
 
 
 def _split_section(label: Label, section: _Section) -> list[Chunk]:
+    if section.is_article and not section.blocks:
+        raise ValueError(f"{section.clause}에 본문이 없다")
     units: dict[str, list[Block]] = {section.key: []}
     unit = section.key
     chunks: list[Chunk] = []
@@ -212,7 +217,15 @@ def _split_section(label: Label, section: _Section) -> list[Chunk]:
         units[unit].append(block)
 
     whole = "\n".join(
-        [section.title, *(line for block in section.blocks for line in _lines(block))]
+        [
+            section.title,
+            *(
+                line
+                for unit_blocks in units.values()
+                for block in unit_blocks
+                for line in _lines(block)
+            ),
+        ]
     )
     for key, unit_blocks in units.items():
         for number, piece in enumerate(_pieces(section.title, unit_blocks), start=1):
@@ -286,7 +299,11 @@ def _pieces(title: str, blocks: list[Block]) -> list[str]:
 def _lines(block: Block) -> list[str]:
     if isinstance(block, str):
         return [block]
-    return [_row_line(block[0], row) for row in block[1:]]
+    rows = [_row_line(block[0], row) for row in block[1:] if any(row)]
+    # 빈 양식은 칸 이름이 곧 내용이다.
+    if not all(any(column[1:]) for column in zip(*block, strict=True)):
+        rows.insert(0, " | ".join(name for name in block[0] if name))
+    return rows
 
 
 def _row_line(header: list[str], row: list[str]) -> str:

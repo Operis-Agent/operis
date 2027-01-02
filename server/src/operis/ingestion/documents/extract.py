@@ -123,7 +123,8 @@ def _word_blocks(document: Document) -> list[Block]:
         if isinstance(item, Table):
             blocks.append(_word_rows(item, text))
         elif item.style is not None and (item.style.name or "").startswith("Heading"):
-            blocks.append(Heading(text(item).replace("\n", " ")))
+            if title := text(item).replace("\n", " ").strip():
+                blocks.append(Heading(title))
         else:
             blocks += [line for line in text(item).split("\n") if line.strip()]
     return blocks

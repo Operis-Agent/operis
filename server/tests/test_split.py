@@ -1,5 +1,6 @@
 """지어낸 문서로 확인한다. 문서 이름과 코드는 공개된 설계 문서에 있는 것만 쓴다."""
 
+import re
 from datetime import date
 from pathlib import Path
 
@@ -204,6 +205,23 @@ def test_sop_is_split_by_heading(tmp_path: Path) -> None:
     assert chunks[1].content == "6-4. 실험 중인 행사\n① 배너를 바꾸지 않는다.\n1. 기록한다."
 
 
+def test_empty_form_keeps_its_column_names(tmp_path: Path) -> None:
+    header = ["상품", "기대 실적", "실제 실적"]
+    path = write(
+        tmp_path / "a.docx",
+        "배송 정책",
+        POLICY_COVER,
+        "제1조(점검 기록)",
+        [header, ["행사 상품", "", ""], ["", "", ""]],
+        "제2조(서명)",
+        [header],
+    )
+    assert [chunk.content for chunk in split_document(path)[1:]] == [
+        "제1조(점검 기록)\n상품 | 기대 실적 | 실제 실적\n상품: 행사 상품",
+        "제2조(서명)\n상품 | 기대 실적 | 실제 실적",
+    ]
+
+
 def test_contract_terms_have_a_label_per_contract(tmp_path: Path) -> None:
     header = ["계약 ID", "브랜드 ID", "버전", "분담 상한", "적용 기간", "상태"]
     path = write(
@@ -235,6 +253,7 @@ def test_contract_terms_have_a_label_per_contract(tmp_path: Path) -> None:
         "브랜드별 계약 조건표\n"
         "계약 ID: 8 | 브랜드 ID: BRD-901 | 버전: 2 | 분담 상한: 30% | 적용 기간: 2027.01.01 ~"
     )
+    assert chunks["TERMS/2026.12.10/신발", 1].content == "신발\n한 줄이 계약 한 건이다."
     for chunk in chunks.values():
         assert can_read("promo_marketer", chunk.label.doc_code, "대외비")
         assert not can_read("marketing_lead", chunk.label.doc_code, "대외비")
@@ -311,14 +330,15 @@ def test_unreadable_label_stops_with_the_file_name(
         split_document(path)
 
 
-def test_unapproved_or_rejected_plan(tmp_path: Path) -> None:
+@pytest.mark.parametrize("rejected", ["반려", "반려 (2027.01.05)"])
+def test_unapproved_or_rejected_plan(tmp_path: Path, rejected: str) -> None:
     def plan(step: str) -> Path:
         cover = [["품의 번호", "MK-2027-902"], ["보안 등급", "대외비"], ["결재 단계", step]]
         return write(tmp_path / "a.docx", "품의서", cover, (2, "1. 개요"), "할인한다.")
 
     assert split_document(plan("검토 중 (재무팀)")) == []
-    with pytest.raises(ValueError, match="확정한 날"):
-        split_document(plan("반려"))
+    with pytest.raises(ValueError, match=f"확정되지 않은 결재 단계다: {re.escape(rejected)}$"):
+        split_document(plan(rejected))
 
 
 def test_repeated_paragraph_stops(tmp_path: Path) -> None:
@@ -326,6 +346,23 @@ def test_repeated_paragraph_stops(tmp_path: Path) -> None:
         tmp_path / "a.docx", "배송 정책", POLICY_COVER, "제1조(목적)", "① 하나", "① 또 하나"
     )
     with pytest.raises(ValueError, match="제1조에 같은 항이 두 번"):
+        split_document(path)
+
+
+def test_article_without_text_stops(tmp_path: Path) -> None:
+    path = write(
+        tmp_path / "a.docx", "배송 정책", POLICY_COVER, "제1조(삭제)", "제2조(목적) 정한다."
+    )
+    with pytest.raises(ValueError, match="제1조에 본문이 없다"):
+        split_document(path)
+
+
+def test_unreadable_document_stops_with_the_file_name(tmp_path: Path) -> None:
+    path = write(tmp_path / "문서.docx", "배송 정책", POLICY_COVER)
+    document = docx.Document(str(path))
+    document.tables[0].cell(0, 0).add_table(rows=1, cols=1)
+    document.save(str(path))
+    with pytest.raises(ValueError, match="^문서.docx: 칸 안에 든 표"):
         split_document(path)
 
 
