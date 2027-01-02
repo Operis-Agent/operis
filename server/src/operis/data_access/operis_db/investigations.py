@@ -189,8 +189,8 @@ def save_query(
     """조회할 때마다 바로 저장한다. 조사가 끊겨도 기록이 남는다."""
     asked = dict(params)
     if result.status not in ("ok", "missing"):
-        # 틀린 값에는 고객 번호가 있을 수 있다. 도구가 거른 값만 남긴다(P-72).
-        asked = {name: result.conditions.get(name) for name in params}
+        # 틀린 값과 모르는 칸 이름에는 고객 번호가 있을 수 있다. 도구가 거른 것만 남긴다(P-72).
+        asked = {name: value for name, value in result.conditions.items() if name in params}
     period_from, period_to = _period(asked)
     with session.begin():
         session.add(
