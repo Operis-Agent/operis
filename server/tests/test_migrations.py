@@ -377,6 +377,22 @@ def test_plan_draft_has_both_amount_and_reason(plan_and_record: Connection) -> N
 
 
 @pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize(("metrics", "funnel"), [("null", "{}"), ("[]", "{}"), ("{}", "null")])
+def test_wrong_record_draft_is_rejected(
+    plan_and_record: Connection, metrics: str, funnel: str
+) -> None:
+    with pytest.raises(IntegrityError, match="check constraint"):
+        plan_and_record.execute(
+            text(
+                "insert into experiment.record_drafts"
+                " (experiment_id, metrics, funnel, ai_recommendation, empty_reasons, as_of_at)"
+                f" select experiment_id, '{metrics}', '{funnel}', 'hold', '{{}}', as_of_at"
+                " from experiment.record_drafts"
+            )
+        )
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
 @pytest.mark.parametrize("table", ["experiment_plan_drafts", "record_drafts", "removed_products"])
 @pytest.mark.parametrize(
     "change", ["update experiment.{} set experiment_id = 0", "delete from experiment.{}"]

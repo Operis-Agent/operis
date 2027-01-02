@@ -43,8 +43,8 @@ def upgrade() -> None:
     op.execute("""
         create table experiment.record_drafts (
             experiment_id bigint primary key references experiment.experiments,
-            metrics jsonb not null,
-            funnel jsonb,
+            metrics jsonb not null check (jsonb_typeof(metrics) = 'object'),
+            funnel jsonb check (jsonb_typeof(funnel) = 'object'),
             summary text,
             ai_recommendation text not null
                 check (ai_recommendation in ('expand', 'keep', 'hold')),
