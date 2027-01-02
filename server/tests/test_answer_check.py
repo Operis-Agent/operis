@@ -532,6 +532,7 @@ SUBSTITUTE = document(
             "1월 25일 오후 1시부터 4시 30분까지 빠졌습니다.",
         ),
         (PRODUCT_VIEWS_HOME_BANNER, "home_banner", "1.25 13:00~16:30의 기록이 없습니다."),
+        (PRODUCT_VIEWS_HOME_BANNER, "home_banner", "2027.01.25 13:00부터 빠졌습니다."),
         (
             STOCK_SOLD_OUT,
             "PRD-00163",
