@@ -6,7 +6,11 @@ from datetime import datetime
 import psycopg
 import pytest
 from psycopg.conninfo import make_conninfo
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import NullPool
 
+from operis.data_access.operis_db.orm import session_on
 from operis.data_access.posong.connection import Scenario, set_as_of
 from operis.data_access.tools import _run
 
@@ -29,6 +33,22 @@ def conn(db_url: str, request: pytest.FixtureRequest) -> Iterator[psycopg.Connec
     ) as conn:
         with conn.transaction(force_rollback=True):
             yield conn
+
+
+@pytest.fixture
+def session(db_url: str) -> Iterator[Session]:
+    """Operis DB에 저장하는 세션. 안에서 commit해도 끝나면 모두 되돌린다."""
+    engine = create_engine(
+        "postgresql+psycopg://",
+        creator=lambda: psycopg.connect(db_url, dbname="posong_demo_offset"),
+        poolclass=NullPool,
+    )
+    with engine.connect() as connection:
+        # 먼저 시작해 두지 않으면 세션의 commit이 DB에 정말로 저장된다.
+        outer = connection.begin()
+        with session_on(connection) as session:
+            yield session
+        outer.rollback()
 
 
 @pytest.fixture
