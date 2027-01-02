@@ -102,7 +102,11 @@ def _hide_job_values(record: logging.LogRecord) -> bool:
 
 def main(queue: QueueName) -> None:
     if queue == "ai":
-        load_model()
+        try:
+            load_model()
+        except Exception:
+            # 문서를 찾지 않는 작업은 모델 없이도 할 수 있다.
+            logger.exception("문서 검색 모델을 불러오지 못함. 문서를 찾을 때 다시 불러온다")
 
     async def run() -> None:
         task = asyncio.current_task()

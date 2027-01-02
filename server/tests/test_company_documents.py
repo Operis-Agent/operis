@@ -258,3 +258,21 @@ def test_only_ai_worker_loads_the_model_first(
     monkeypatch.setattr(run, "run_worker", run_worker)
     run.main(queue)
     assert done == steps
+
+
+def test_ai_worker_starts_without_the_model(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    started: list[QueueName] = []
+
+    async def run_worker(name: QueueName) -> None:
+        started.append(name)
+
+    def no_model() -> None:
+        raise OSError("내려받지 못함")
+
+    monkeypatch.setattr(run, "load_model", no_model)
+    monkeypatch.setattr(run, "run_worker", run_worker)
+    run.main("ai")
+    assert started == ["ai"]
+    assert "문서 검색 모델을 불러오지 못함" in caplog.text

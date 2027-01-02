@@ -36,11 +36,12 @@ _EDITIONS = """
     ) as started
     where age <= %s
 """
+# 찾을 말의 벡터는 목록째 한 번에 바꾼다. 하나씩 바꾸면 조각마다 다시 읽어 20배 느리다.
 _PIECES = """
     select row_key, chunk_no, search_text,
            array(
-               select chunk.embedding operator(public.<=>) asked.vector::public.vector
-               from unnest(%s::text[]) with ordinality as asked(vector, n)
+               select chunk.embedding operator(public.<=>) asked.vector
+               from unnest(%s::text[]::public.vector[]) with ordinality as asked(vector, n)
                order by n
            ) as distances
     from experiment.document_chunks as chunk
