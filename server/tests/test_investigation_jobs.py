@@ -188,6 +188,21 @@ def test_later_saved_checks_are_not_queued_at_an_earlier_clock(
     assert queued_days(app) == ["2027-01-23"]
 
 
-def test_checks_only_leaves_the_queue_empty(run: Callable[[datetime], object], app: App) -> None:
-    run(at(28))
-    assert jobs(app) == []
+@pytest.mark.parametrize(
+    ("options", "queued"), [([], ["2027-01-21"]), (["--checks-only"], [])], ids=["기본", "점검만"]
+)
+def test_command_queues_unless_told_checks_only(
+    conn: psycopg.Connection,
+    check: Check,
+    app: App,
+    monkeypatch: pytest.MonkeyPatch,
+    options: list[str],
+    queued: list[str],
+) -> None:
+    conn.execute("delete from experiment.demo_clock")
+    conn.execute("insert into experiment.demo_clock values (true, now(), %s)", [at(22)])
+    monkeypatch.setattr("sys.argv", ["daily_check", "offset", *options])
+    daily_check.main()
+
+    assert rows(conn, "target_date") == [(jan(21),)]
+    assert queued_days(app) == queued

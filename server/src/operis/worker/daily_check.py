@@ -53,7 +53,8 @@ def check_and_enqueue(scenario: Scenario, now: datetime | None = None) -> Iterat
     """run_daily_checks처럼 점검하고, 하루를 저장할 때마다 그날의 조사를 넣는다.
 
     그날의 조사를 넣지 못하면 그 실험은 거기서 멈춘다. 다시 돌리면 마지막 점검의 조사부터 넣는다.
-    그것도 넣지 못하면 점검은 계속한다. queue가 고장 나도 새 알림은 나가야 한다.
+    그것도 넣지 못하면 점검은 계속한다. queue가 고장 나도 아침마다 그날의 알림은 나가야 한다.
+    여러 날이 밀렸으면 한 번에 다음 신호가 있는 날까지만 간다. 더 가면 그사이의 조사를 모두 잃는다.
     """
     errors: list[Exception] = []
     with queue_app(scenario).open() as app:
