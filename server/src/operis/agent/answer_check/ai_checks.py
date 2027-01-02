@@ -6,7 +6,7 @@
 
 import re
 from collections.abc import Callable, Sequence
-from functools import partial
+from typing import get_args
 
 from pydantic import JsonValue
 
@@ -23,7 +23,7 @@ from operis.contracts.investigation_result import Sentence
 from operis.contracts.llm_call import LlmRequest, LlmResponse
 from operis.contracts.tool_result import ToolResult
 
-_ALL_ACTIONS: list[FixAction] = ["requery", "soften", "mark_unverified"]
+_ALL_ACTIONS: list[FixAction] = list(get_args(FixAction))
 # AI가 고르는 이름마다 이유와 고칠 방법. 지시문 answer_check.overclaim에 같은 이름이 있다.
 OVERCLAIMS: dict[str, tuple[str, list[FixAction]]] = {
     "not_done": ("AI가 하지 않은 일을 했다고 말했습니다.", []),
@@ -44,28 +44,26 @@ TOOLS = (
     "past_cases",
 )
 
-_NOT_SEEN = re.compile("확인하지 못|확인하지 않|알 수 없|보지 않았|조회하지 않")
-_JUDGED = re.compile("(?:이유|원인으)로 보지 않")
 # 질의응답은 물은 것만 보므로 일부러 보지 않은 것이 있다.
 _LEFT_OUT = re.compile("보지 않았|확인하지 않|조회하지 않")
+_NOT_SEEN = re.compile(f"확인하지 못|알 수 없|{_LEFT_OUT.pattern}")
+_JUDGED = re.compile("(?:이유|원인으)로 보지 않")
 
-_Ask = Callable[..., dict[int, str]]  # run_id와 call을 채운 _ask
+_Call = Callable[[LlmRequest], LlmResponse]
 
 
 class _NoAnswer(Exception):
     """AI가 답하지 않았거나, 모든 문장에 답하지 않았다."""
 
 
-def check_answer(
-    request: AnswerCheckRequest, *, run_id: int, call: Callable[[LlmRequest], LlmResponse]
-) -> AnswerCheckResult:
+def check_answer(request: AnswerCheckRequest, *, run_id: int, call: _Call) -> AnswerCheckResult:
     """AI가 한 번이라도 답하지 않으면 not_checked다. 예외는 코드나 설정의 잘못이다."""
     failures = find_failures(request)
     # 볼 수 없는 문서가 든 답은 AI에게 다시 보내지 않는다.
     if not any(failure.check == "confidential" for failure in failures):
-        ask = partial(_ask, run_id, call)
         try:
-            failures += [*_shared_events(request, ask), *_overclaims(request, ask)]
+            failures += _shared_events(request, run_id, call)
+            failures += _overclaims(request, run_id, call)
         except _NoAnswer:
             return AnswerCheckResult(result="not_checked", failures=None)
     return AnswerCheckResult(result="fail" if failures else "pass", failures=failures)
@@ -73,7 +71,7 @@ def check_answer(
 
 def _ask(
     run_id: int,
-    call: Callable[[LlmRequest], LlmResponse],
+    call: _Call,
     step: str,
     labels: Sequence[str],
     sentences: dict[int, Sentence],
@@ -107,15 +105,16 @@ def _ask(
         )
     )
     answer = response.answer or {}
-    chosen = {
-        index: label for index in sentences for label in labels if answer.get(str(index)) == label
-    }
-    if len(chosen) != len(sentences):
-        raise _NoAnswer
+    chosen: dict[int, str] = {}
+    for index in sentences:
+        label = answer.get(str(index))
+        if not isinstance(label, str) or label not in labels:
+            raise _NoAnswer
+        chosen[index] = label
     return chosen
 
 
-def _shared_events(request: AnswerCheckRequest, ask: _Ask) -> list[Failure]:
+def _shared_events(request: AnswerCheckRequest, run_id: int, call: _Call) -> list[Failure]:
     shared = {query.query_no for query in request.queries if _has_shared_event(query)}
     sentences = {
         index: sentence
@@ -124,7 +123,9 @@ def _shared_events(request: AnswerCheckRequest, ask: _Ask) -> list[Failure]:
     }
     cited = {ref.query_no for sentence in sentences.values() for ref in sentence.refs}
     queries = [query for query in request.queries if query.query_no in cited]
-    labels = ask("shared_event", ("cause", "not_cause"), sentences, _queries(queries))
+    labels = _ask(
+        run_id, call, "shared_event", ("cause", "not_cause"), sentences, _queries(queries)
+    )
     return [
         Failure(
             sentence_index=index,
@@ -146,9 +147,11 @@ def _has_shared_event(query: ToolResult | InvestigationReceipt) -> bool:
     )
 
 
-def _overclaims(request: AnswerCheckRequest, ask: _Ask) -> list[Failure]:
+def _overclaims(request: AnswerCheckRequest, run_id: int, call: _Call) -> list[Failure]:
     sentences = dict(enumerate(request.sentences))
-    labels = ask(
+    labels = _ask(
+        run_id,
+        call,
         "overclaim",
         ("ok", *OVERCLAIMS),
         sentences,
@@ -158,20 +161,22 @@ def _overclaims(request: AnswerCheckRequest, ask: _Ask) -> list[Failure]:
     )
     found = {index: OVERCLAIMS[label] for index, label in labels.items() if label != "ok"}
 
+    # 바로 뺄 문장은 더 묻지 않는다.
+    removed = {index for index, (_, actions) in found.items() if not actions}
     not_seen = {
         index: sentence
         for index, sentence in sentences.items()
-        if _says_not_seen(sentence, request)
+        if index not in removed and _says_not_seen(sentence, request)
     }
-    for index, tool in ask("find_tool", ("none", *TOOLS), not_seen).items():
+    for index, tool in _ask(run_id, call, "find_tool", ("none", *TOOLS), not_seen).items():
         # 찾은 조항이 물은 것에 맞는지는 코드가 알 수 없어, 문서는 찾아봤으면 걸지 않는다.
         if tool == "none" or (tool == "company_documents" and _searched_documents(request)):
             continue
         reason = f"볼 수 있는 도구({tool})가 있는데 이유 없이 확인하지 못했다고 말했습니다."
-        if index not in found:
-            found[index] = (reason, ["requery", "mark_unverified"])
-        elif found[index][1]:  # 바로 뺄 문장은 그대로 둔다
+        if index in found:
             found[index] = (f"{found[index][0]} {reason}", _ALL_ACTIONS)
+        else:
+            found[index] = (reason, ["requery", "mark_unverified"])
     return [
         Failure(sentence_index=index, check="overclaim", reason=reason, actions=actions)
         for index, (reason, actions) in sorted(found.items())

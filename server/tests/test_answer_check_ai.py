@@ -10,6 +10,8 @@ from test_answer_check import (
     STOCK_FAILED,
     answer,
     check_answer_check,
+    failed_query,
+    one_row,
     saved_candidate,
     sentence,
 )
@@ -28,7 +30,7 @@ from operis.contracts.answer_check_fakes import (
     REQUEST_UNSUPPORTED,
 )
 from operis.contracts.document_search_fakes import COMPANY_DOCUMENTS, COMPANY_DOCUMENTS_NOT_FOUND
-from operis.contracts.llm_call import CallStatus, LlmRequest
+from operis.contracts.llm_call import CallStatus
 from operis.contracts.llm_call_fakes import RESPONSE_ANSWER
 from operis.contracts.run_log import CallRecord
 from operis.contracts.tool_result_fakes import (
@@ -71,7 +73,7 @@ def found(result: AnswerCheckResult) -> list[tuple[int | None, str, list[str]]]:
 
 def asked(call: CallRecord) -> list[str]:
     """AI가 꼭 답해야 하는 문장의 번호."""
-    schema: Any = (call.request_body or {})["output_schema"]
+    schema: Any = call.request_body["output_schema"]
     assert schema["required"] == list(schema["properties"])
     return schema["required"]
 
@@ -130,13 +132,12 @@ def test_incomplete_answer_is_not_a_pass(broken: dict[str, Any]) -> None:
 
 
 SAVED = saved_candidate(None)
-_ROW = SAVED.rows[0]
 _STOCKOUT = {"issue_type": "stockout", "product_code": "PRD-00163"}
 SAVED_ISSUE = SAVED.model_copy(
     update={
         "rows": [
-            _ROW.model_copy(update={"row_key": key, "values": {"confirmed_issues": issues}})
-            for key, issues in {"12/exposure_drop": [], "12/stockout": [_STOCKOUT]}.items()
+            *one_row("12/exposure_drop", confirmed_issues=[]).rows,
+            *one_row("12/stockout", confirmed_issues=[_STOCKOUT]).rows,
         ]
     }
 )
@@ -180,7 +181,6 @@ def test_shared_event_gets_only_the_cited_queries() -> None:
     )
     result, calls = run(request, shared_event={"1": "not_cause"}, overclaim={"0": "ok", "1": "ok"})
     assert result == CHECK_PASSED
-    assert calls[0].request_body is not None
     assert calls[0].request_body["context"] == [
         {
             "sentences": [
@@ -222,7 +222,7 @@ def test_overclaim_gets_everything_the_answer_used(recorded: Any, is_draft: bool
         recorded_reasons=recorded,
     )
     _, calls = run(request, overclaim={"0": "ok"})
-    context: Any = (calls[0].request_body or {})["context"]
+    context: Any = calls[0].request_body["context"]
     assert context[1:] == [
         {
             "queries": [
@@ -294,6 +294,7 @@ def test_given_reason_is_left_to_the_evidence_check() -> None:
         ("company_documents", [PRODUCT_SALES_COMPARISON], True),
         ("company_documents", [COMPANY_DOCUMENTS], False),
         ("company_documents", [COMPANY_DOCUMENTS_NOT_FOUND], False),
+        ("company_documents", [failed_query(COMPANY_DOCUMENTS, "query_failed")], True),
         ("price_changes", [COMPANY_DOCUMENTS], True),
     ],
 )
@@ -303,25 +304,21 @@ def test_available_tool_must_be_used(tool: str, queries: list[Any], caught: bool
     assert not caught or tool in (result.failures or [])[0].reason
 
 
-def test_failed_document_search_does_not_count() -> None:
-    failed = COMPANY_DOCUMENTS_NOT_FOUND.model_copy(
-        update={"status": "query_failed", "next_action": "미확인으로 두세요."}
-    )
-    request = answer(NOT_SEEN, queries=[failed])
-    result, _ = run(request, overclaim={"0": "ok"}, find_tool={"0": "company_documents"})
-    assert result.result == "fail"
-
-
-@pytest.mark.parametrize(
-    ("label", "actions"), [("asserted", ALL_ACTIONS), ("overstated", ALL_ACTIONS), ("not_done", [])]
-)
-def test_two_overclaims_in_one_sentence_become_one(label: str, actions: list[str]) -> None:
+@pytest.mark.parametrize("label", ["asserted", "overstated"])
+def test_two_overclaims_in_one_sentence_become_one(label: str) -> None:
     result, _ = run(
         answer(NOT_SEEN, queries=[]), overclaim={"0": label}, find_tool={"0": "price_changes"}
     )
-    assert found(result) == [(0, "overclaim", actions)]
-    # 바로 뺄 문장에는 다시 조회하라는 말을 붙이지 않는다.
-    assert ("price_changes" in (result.failures or [])[0].reason) == bool(actions)
+    assert found(result) == [(0, "overclaim", ALL_ACTIONS)]
+    reason = (result.failures or [])[0].reason
+    assert OVERCLAIMS[label][0] in reason and "price_changes" in reason
+
+
+@pytest.mark.parametrize("label", ["not_done", "depends_on_not_done"])
+def test_sentence_to_remove_is_not_asked_again(label: str) -> None:
+    result, calls = run(answer(NOT_SEEN, queries=[]), overclaim={"0": label})
+    assert found(result) == [(0, "overclaim", [])]
+    assert [call.step for call in calls] == ["overclaim"]
 
 
 @pytest.mark.parametrize(
@@ -335,15 +332,12 @@ def test_two_overclaims_in_one_sentence_become_one(label: str, actions: list[str
 def test_prompt_explains_every_label(step: str, labels: list[str]) -> None:
     text = read_prompt(f"answer_check.{step}").text
     assert [label for label in labels if f"\n- {label}:" not in text and label != "none"] == []
-    requests: list[LlmRequest] = []
-
-    def call(request: LlmRequest) -> Any:
-        requests.append(request)
-        names: Any = request.output_schema["properties"]
-        first = {index: each["enum"][0] for index, each in names.items()}
-        return RESPONSE_ANSWER.model_copy(update={"answer": first})
-
-    check_answer(answer(SOLD_OUT_BLAMED, NOT_SEEN, queries=[STOCK_SOLD_OUT]), run_id=1, call=call)
-    schema: Any = next(each.output_schema for each in requests if each.step == step)
+    _, calls = run(
+        answer(SOLD_OUT_BLAMED, NOT_SEEN, queries=[STOCK_SOLD_OUT]),
+        shared_event={"0": "cause"},
+        overclaim={"0": "ok", "1": "ok"},
+        find_tool={"1": "none"},
+    )
+    schema: Any = next(call.request_body["output_schema"] for call in calls if call.step == step)
     assert all(sorted(each["enum"]) == sorted(labels) for each in schema["properties"].values())
     assert schema["additionalProperties"] is False
