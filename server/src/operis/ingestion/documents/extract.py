@@ -120,8 +120,9 @@ def _join_lines(cell: str) -> str:
 
 def _word_blocks(document: Document) -> list[Block]:
     # python-docx는 이 안의 글을 알리지 않고 건너뛴다.
-    if document.element.body.xpath(".//w:ins | .//w:del | .//w:moveTo | .//w:sdt"):
-        raise ValueError("변경 내용 추적이나 콘텐츠 컨트롤이 남아 있다")
+    skipped = ("ins", "del", "moveTo", "sdt", "fldSimple", "smartTag", "customXml")
+    if document.element.body.xpath(" | ".join(f".//w:{tag}" for tag in skipped)):
+        raise ValueError("변경 내용 추적, 콘텐츠 컨트롤, 필드, 스마트 태그가 남아 있다")
     text = _numbered_text(document)
     blocks: list[Block] = []
     for item in document.iter_inner_content():

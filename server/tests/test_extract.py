@@ -111,12 +111,14 @@ def test_pdf_joins_lines_of_a_paragraph(tmp_path: Path) -> None:
     assert [isinstance(block, Heading) for block in blocks] == [True, False, False, False, True]
 
 
-@pytest.mark.parametrize("tag", ["ins", "del", "moveTo", "sdt"])
+@pytest.mark.parametrize(
+    "tag", ["ins", "del", "moveTo", "sdt", "fldSimple", "smartTag", "customXml"]
+)
 def test_word_text_that_would_be_skipped_stops(tmp_path: Path, tag: str) -> None:
     document = docx.Document()
     document.add_paragraph("기한은 7일이다.")._p.append(parse_xml(f"<w:{tag} {nsdecls('w')}/>"))
     document.save(str(tmp_path / "a.docx"))
-    with pytest.raises(ValueError, match="변경 내용 추적이나 콘텐츠 컨트롤"):
+    with pytest.raises(ValueError, match="변경 내용 추적, 콘텐츠 컨트롤"):
         extract_blocks(tmp_path / "a.docx")
 
 
