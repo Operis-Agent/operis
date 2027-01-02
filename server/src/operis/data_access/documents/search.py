@@ -39,6 +39,7 @@ _EDITIONS = """
 # 찾을 말의 벡터는 목록째 한 번에 바꾼다. 하나씩 바꾸면 조각마다 다시 읽어 20배 느리다.
 _PIECES = """
     select row_key, chunk_no, search_text,
+           md5(concat(doc_code, version, content)) as content_id,
            array(
                select chunk.embedding operator(public.<=>) asked.vector
                from unnest(%s::text[]::public.vector[]) with ordinality as asked(vector, n)
@@ -62,6 +63,8 @@ class _Piece:
     row_key: str
     chunk_no: int
     search_text: str
+    # 읽는 글이 같으면 같다. 짧은 조는 항마다 조 전체를 읽는 글로 둔다.
+    content_id: str
     # 찾을 말마다 하나. 작을수록 뜻이 가깝다.
     distances: list[float]
 
@@ -144,11 +147,19 @@ def _keyword_scores(words: list[Counter[str]], text: str) -> dict[int, float]:
 
 
 def _take_turns(rankings: list[list[_Piece]], limit: int) -> dict[str, set[int]]:
-    """찾을 말마다 1위부터 번갈아, 조항이 limit개가 될 때까지 뽑는다. 값은 찾은 조각의 번호다."""
+    """찾을 말마다 1위부터 번갈아 limit자리를 채운다. 값은 찾은 조각의 번호다.
+
+    읽는 글이 같은 항은 모두 주되 한 자리로 센다. 따로 세면 다른 조항이 밀린다.
+    """
     found: dict[str, set[int]] = {}
+    contents: set[str] = set()
+    places = 0
     for piece in chain.from_iterable(zip(*rankings, strict=True)):
-        if piece.row_key not in found and len(found) == limit:
-            break
+        if piece.row_key not in found and piece.content_id not in contents:
+            if places == limit:
+                break
+            places += 1
+        contents.add(piece.content_id)
         found.setdefault(piece.row_key, set()).add(piece.chunk_no)
     return found
 

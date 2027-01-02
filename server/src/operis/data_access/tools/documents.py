@@ -14,7 +14,7 @@ from operis.data_access.tools._run import InvalidInput, run_query
 
 _ALLOWED = ("search_texts", "include_previous")
 _MAX_TEXTS = 3
-# 찾을 말이 하나일 때와, 질문을 둘 이상으로 나눴을 때 읽는 조항의 수.
+# 찾을 말이 하나일 때와, 질문을 둘 이상으로 나눴을 때 읽는 글의 수.
 _ONE_TEXT, _SPLIT = 5, 10
 
 _WRONG_INPUT = (

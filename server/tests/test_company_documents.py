@@ -92,7 +92,7 @@ def documents(result: ToolResult) -> dict[str, CompanyDocument]:
 
 
 def piece(row_key: str, distance: float = 0, text: str = "", chunk_no: int = 1) -> _Piece:
-    return _Piece(row_key, chunk_no, text, [distance])
+    return _Piece(row_key, chunk_no, text, f"{row_key}의 글 {chunk_no}", [distance])
 
 
 def test_keyword_breaks_near_ties_but_meaning_weighs_more() -> None:
@@ -124,6 +124,27 @@ def test_each_text_takes_its_turn_from_its_first() -> None:
 def test_pieces_of_one_clause_count_once() -> None:
     ranking = [piece("a"), piece("a", chunk_no=3), piece("b"), piece("a", chunk_no=2), piece("c")]
     assert _take_turns([ranking], limit=2) == {"a": {1, 2, 3}, "b": {1}}
+
+
+def test_paragraphs_with_the_same_text_take_one_place(add: Add) -> None:
+    for n, closeness in ((1, 0.9), (2, 0.8), (3, 0.3)):
+        add(f"POL-A/v1.0/7/{n}", closeness, content="짧은 조 전체")
+    # 글이 같아도 문서나 판이 다르면 다른 근거다.
+    add("POL-B/v1.0/7/1", 0.7, content="짧은 조 전체")
+    add("POL-A/v1.1/7/1", 0.6, content="짧은 조 전체", effective_date=date(2027, 1, 1))
+    for n in range(4):
+        add(f"SOP-01/v1.0/{n}", 0.5 - n / 100)
+
+    found = keys(ask("전결", include_previous=True))
+    # 찾은 항은 근거로 적을 수 있게 모두 준다. 자리가 찬 뒤의 항은 넣지 않는다.
+    assert found == [
+        "POL-A/v1.0/7/1",
+        "POL-A/v1.0/7/2",
+        "POL-B/v1.0/7/1",
+        "POL-A/v1.1/7/1",
+        "SOP-01/v1.0/0",
+        "SOP-01/v1.0/1",
+    ]
 
 
 @pytest.mark.parametrize(
