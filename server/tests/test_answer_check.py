@@ -8,8 +8,6 @@ from operis.contracts.answer_check import (
     AnswerCheckRequest,
     AnswerCheckResult,
     Failure,
-    Ref,
-    Sentence,
 )
 from operis.contracts.answer_check_fakes import (
     CHECK_BLOCKED,
@@ -26,6 +24,8 @@ from operis.contracts.document_search_fakes import (
     PAST_CASES,
 )
 from operis.contracts.investigation_request_fakes import RECEIPT_ACCEPTED
+from operis.contracts.investigation_result import InvestigationResult, Ref, Sentence
+from operis.contracts.investigation_result_fakes import RESULT
 from operis.contracts.tool_result import ResultRow, ToolResult
 from operis.contracts.tool_result_fakes import (
     OTHER_PROMOTIONS_NONE,
@@ -121,6 +121,12 @@ def saved_candidate(reason: str | None) -> ToolResult:
 )
 def test_fakes_follow_contract(request_: AnswerCheckRequest, result: AnswerCheckResult) -> None:
     check_answer_check(request_, result)
+
+
+def test_checked_sentences_can_be_saved() -> None:
+    values = dict(RESULT) | {"sentences": REQUEST_SUPPORTED.sentences}
+    saved = InvestigationResult.model_validate(values)
+    assert saved.sentences == REQUEST_SUPPORTED.sentences
 
 
 def test_fakes_match_code_checks() -> None:

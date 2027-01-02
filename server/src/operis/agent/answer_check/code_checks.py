@@ -5,11 +5,10 @@ from operis.contracts.answer_check import (
     Failure,
     FixAction,
     RecordedReason,
-    Ref,
-    Sentence,
 )
 from operis.contracts.document_search import can_read
 from operis.contracts.investigation_request import InvestigationReceipt
+from operis.contracts.investigation_result import Ref, Sentence
 from operis.contracts.tool_result import ResultRow, ToolResult
 
 Queries = dict[int, ToolResult | InvestigationReceipt]

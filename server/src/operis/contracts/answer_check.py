@@ -6,15 +6,11 @@ from pydantic import Field, model_validator
 
 from operis.contracts.document_search import AskerRole
 from operis.contracts.investigation_request import InvestigationReceipt
+from operis.contracts.investigation_result import Sentence
 from operis.contracts.tool_result import ToolResult, _Contract
 
 Text = Annotated[str, Field(min_length=1)]
-SentenceKind = Literal["observed", "inferred", "unverified", "suggested_action", "notice"]
 RecordedReason = Literal["query_limit", "stopped_early"]
-# 계약 3의 unverified_reason과 같은 여섯 가지다.
-UnverifiedReason = (
-    Literal["query_failed", "missing", "low_count", "permission_denied"] | RecordedReason
-)
 CheckName = Literal[
     "number_mismatch",
     "no_evidence",
@@ -24,27 +20,6 @@ CheckName = Literal[
     "overclaim",
 ]
 FixAction = Literal["requery", "soften", "mark_unverified"]
-
-
-class Ref(_Contract):
-    """근거 하나. 0건이 근거거나 실패한 조회를 '미확인'의 이유로 가리키면 row_key가 None이다."""
-
-    query_no: int = Field(ge=1)
-    row_key: str | None
-
-
-class Sentence(_Contract):
-    text: Text
-    kind: SentenceKind
-    refs: list[Ref]
-    unverified_reason: UnverifiedReason | None
-
-    @model_validator(mode="after")
-    def _check(self) -> Self:
-        # 이유는 '미확인'에서만 맞춰 보므로, 다른 종류에 적으면 검사를 피해 간다.
-        if self.unverified_reason is not None and self.kind != "unverified":
-            raise ValueError("unverified_reason은 kind가 unverified일 때만 적는다")
-        return self
 
 
 class AnswerCheckRequest(_Contract):
