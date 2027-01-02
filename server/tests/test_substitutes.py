@@ -101,12 +101,21 @@ def test_record_without_rows_stops(tmp_path: Path) -> None:
         read_confirmations(write_record(tmp_path))
 
 
-def test_table_without_header_stops(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    "first_row",
+    [
+        list(ROW.values()),
+        ["", "니트", "가디건", "", "", "", "", ""],  # 앞쪽에서 잘린 줄의 나머지
+        ["확인번호", *list(ROW)[1:]],
+    ],
+)
+def test_table_without_header_stops(tmp_path: Path, first_row: list[str]) -> None:
     path = write_record(tmp_path, {})
     document = docx.Document(str(path))
-    table = document.add_table(rows=1, cols=len(ROW))
-    for cell, value in zip(table.rows[0].cells, ROW.values(), strict=True):
-        cell.text = value
+    table = document.add_table(rows=2, cols=len(ROW))
+    for line, values in zip(table.rows, (first_row, ROW.values()), strict=True):
+        for cell, value in zip(line.cells, values, strict=True):
+            cell.text = value
     document.save(str(path))
 
     with pytest.raises(ValueError, match="머리줄"):
