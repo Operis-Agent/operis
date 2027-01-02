@@ -107,7 +107,7 @@ def test_long_article_is_split_by_table_row_and_packed_text(tmp_path: Path) -> N
         tmp_path / "a.docx",
         "위임전결규정",
         POLICY_COVER,
-        "제7조(결재권자)",
+        "제1조(결재권자)",
         "① " + "나" * 300,
         "1. " + "다" * 300,
         "결재 표",
@@ -115,9 +115,9 @@ def test_long_article_is_split_by_table_row_and_packed_text(tmp_path: Path) -> N
         "2. 끝에서 둘째",
         "3. 끝",
     )
-    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제7조"]
+    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제1조"]
 
-    assert {chunk.row_key for chunk in chunks} == {"POL-APPROVAL/v1.1/7/1"}
+    assert {chunk.row_key for chunk in chunks} == {"POL-APPROVAL/v1.1/1/1"}
     assert [chunk.chunk_no for chunk in chunks] == list(range(1, 9))
     assert [chunk.search_text.split("\n")[1][:4] for chunk in chunks] == [
         "① 나나",
@@ -127,17 +127,17 @@ def test_long_article_is_split_by_table_row_and_packed_text(tmp_path: Path) -> N
     ]
     assert chunks[-1].search_text.endswith("2. 끝에서 둘째\n3. 끝")
     assert chunks[2].search_text == (
-        f"위임전결규정 제7조(결재권자)\n결재 표\n업무: 업무 0 | 결재: {'가' * 300}"
+        f"위임전결규정 제1조(결재권자)\n결재 표\n업무: 업무 0 | 결재: {'가' * 300}"
     )
     # 조가 길면 찾은 조각만 읽는다.
-    assert chunks[2].content == f"제7조(결재권자)\n결재 표\n업무: 업무 0 | 결재: {'가' * 300}"
+    assert chunks[2].content == f"제1조(결재권자)\n결재 표\n업무: 업무 0 | 결재: {'가' * 300}"
 
 
 def test_long_text_above_a_table_is_not_its_name(tmp_path: Path) -> None:
     text = "① " + "나" * 300
     table = [["업무", "결재"], ["배너", "가" * 300]]
-    path = write(tmp_path / "a.docx", "위임전결규정", POLICY_COVER, "제7조(결재)", text, table)
-    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제7조"]
+    path = write(tmp_path / "a.docx", "위임전결규정", POLICY_COVER, "제1조(결재)", text, table)
+    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제1조"]
     assert [chunk.search_text.split("\n", 1)[1] for chunk in chunks] == [
         text,
         f"업무: 배너 | 결재: {'가' * 300}",
@@ -168,11 +168,11 @@ def test_glossary_is_split_by_term(tmp_path: Path) -> None:
         tmp_path / "a.docx",
         "배송 정책",
         POLICY_COVER,
-        "제3조(용어의 정의) 뜻은 다음과 같다.",
+        "제1조(용어의 정의) 뜻은 다음과 같다.",
         '1. "출고"란 보내는 것이다.',
         '2. "회수"란 되받는 것이다.',
     )
-    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제3조"]
+    chunks = [chunk for chunk in split_document(path) if chunk.clause == "제1조"]
     assert [chunk.search_text.split("\n", 1)[1] for chunk in chunks] == [
         "뜻은 다음과 같다.",
         '1. "출고"란 보내는 것이다.',
@@ -257,6 +257,25 @@ def test_contract_terms_have_a_label_per_contract(tmp_path: Path) -> None:
     for chunk in chunks.values():
         assert can_read("promo_marketer", chunk.label.doc_code, "대외비")
         assert not can_read("marketing_lead", chunk.label.doc_code, "대외비")
+
+
+def test_contract_table_right_after_the_cover(tmp_path: Path) -> None:
+    cover = [["보안 등급", "대외비"], ["기준일", "2026.12.10"]]
+    table = [["계약 ID", "브랜드 ID", "버전", "적용 기간"], ["7", "BRD-901", "1", "2026.01.01 ~"]]
+
+    def document(table: list[list[str]]) -> Path:
+        return write(
+            tmp_path / "a.docx", "브랜드별 계약 조건표", cover, "한 줄이 한 건이다.", table
+        )
+
+    chunks = split_document(document(table))
+    assert {chunk.row_key for chunk in chunks} == {
+        "TERMS-BRD-901/1/7",
+        "TERMS/2026.12.10/문서 정보",
+    }
+    without_version = [[*row[:2], row[3]] for row in table]
+    with pytest.raises(ValueError, match="^a.docx: 계약 표에 칸이 없다: 버전$"):
+        split_document(document(without_version))
 
 
 def test_substitute_record_has_a_chunk_per_row(tmp_path: Path) -> None:
@@ -346,6 +365,14 @@ def test_repeated_paragraph_stops(tmp_path: Path) -> None:
         tmp_path / "a.docx", "배송 정책", POLICY_COVER, "제1조(목적)", "① 하나", "① 또 하나"
     )
     with pytest.raises(ValueError, match="제1조에 같은 항이 두 번"):
+        split_document(path)
+
+
+@pytest.mark.parametrize("line", ["제7조(결재) 제1항을 따른다.", "제1조(목적) 제1항을 따른다."])
+def test_reference_to_another_article_is_not_a_new_article(tmp_path: Path, line: str) -> None:
+    parts = ("제1조(목적) 정한다.", "제2조(기간)", "① 결재는 위임전결규정", line)
+    path = write(tmp_path / "a.docx", "배송 정책", POLICY_COVER, *parts)
+    with pytest.raises(ValueError, match=f"^a.docx: 조 번호가 이어지지 않는다: {re.escape(line)}"):
         split_document(path)
 
 

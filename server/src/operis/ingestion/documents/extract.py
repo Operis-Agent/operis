@@ -24,7 +24,9 @@ type Block = str | list[list[str]]
 # 본문은 10, 제목은 10.8부터다.
 _HEADING_SIZE = 10.5
 # 이렇게 시작하는 줄은 앞줄과 붙어 있어도 새 문단이다.
-_NEW_PARAGRAPH = re.compile(r"[①-⑳]|(?:\d+|[가-하])\. |- |부칙 〈|제\d+조(?:의\d+)?\(")
+_NEW_PARAGRAPH = re.compile(
+    r"[①-⑳]|(?:\d+|[가나다라마바사아자차카타파하])\. |- |부칙 〈|제\d+조(?:의\d+)?\("
+)
 _FOOTER = re.compile(r"·\s*\d+\s*/\s*\d+$")
 # 칸이 좁아 줄이 바뀐 자리 가운데 원래 붙어 있던 곳. 나머지는 띄어 쓴 곳으로 본다.
 _UNSPACED_BREAK = re.compile(r"(?<=[-·/])\n|\n(?=·)|(?<=[)~])\n(?=[가-힣])")
@@ -117,6 +119,9 @@ def _join_lines(cell: str) -> str:
 
 
 def _word_blocks(document: Document) -> list[Block]:
+    # python-docx는 이 안의 글을 알리지 않고 건너뛴다.
+    if document.element.body.xpath(".//w:ins | .//w:del | .//w:moveTo | .//w:sdt"):
+        raise ValueError("변경 내용 추적이나 콘텐츠 컨트롤이 남아 있다")
     text = _numbered_text(document)
     blocks: list[Block] = []
     for item in document.iter_inner_content():
