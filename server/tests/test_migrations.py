@@ -191,9 +191,228 @@ def test_append_only_tables_reject_changes(one_run: Connection, table: str, chan
 
 
 @pytest.mark.parametrize(
-    "table",
-    ["conversations", "runs", "calls", "answer_check_failures", "procrastinate_jobs"],
+    ("table", "allowed"),
+    [
+        ("conversations", False),
+        ("runs", False),
+        ("calls", False),
+        ("answer_check_failures", False),
+        ("procrastinate_jobs", False),
+        ("users", False),
+        ("record_drafts", False),
+        ("removed_products", False),
+        ("experiment_version_promotions", True),
+        ("experiment_plan_drafts", True),
+        ("substitute_confirmations", True),
+        ("document_chunks", True),
+    ],
 )
-def test_reader_cannot_read_new_tables(migrated: Connection, table: str) -> None:
+def test_reader_reads_only_tables_for_tools(
+    migrated: Connection, table: str, allowed: bool
+) -> None:
     query = "select has_table_privilege('operis_reader', :table, 'select')"
-    assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is False
+    assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is allowed
+
+
+def test_coverage_has_the_same_row_for_each_group(migrated: Connection) -> None:
+    rows = migrated.execute(
+        text(
+            "select arm_code, count(*), count(*) filter (where status <> 'complete'),"
+            " md5(string_agg((to_jsonb(c) - 'arm_code')::text, ',' order by stream, coverage_date))"
+            " from experiment.collection_day_coverage c group by 1 order by 1"
+        )
+    ).all()
+    name = migrated.execute(text("select current_database()")).scalar()
+    if name == "posong_demo_pre":
+        assert rows == []
+        return
+    a, b = rows
+    partial = 1 if name in ("posong_demo_offset", "posong_demo_gap") else 0
+    assert (a[0], b[0]) == ("A", "B")
+    assert a[1:] == b[1:]
+    assert a[1:3] == (28, partial)
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize("arm", ["'both'", "null", "default", "'A'"])
+def test_wrong_coverage_group_is_rejected(migrated: Connection, arm: str) -> None:
+    # 'A'는 이미 있는 줄과 겹친다.
+    with pytest.raises(IntegrityError):
+        migrated.execute(
+            text(
+                "insert into experiment.collection_day_coverage"
+                " (experiment_id, coverage_date, stream, status, arm_code)"
+                f" values (1, '2027-01-21', 'event', 'complete', {arm})"
+            )
+        )
+
+
+def test_approved_versions_have_decision_criteria(migrated: Connection) -> None:
+    rows = migrated.execute(
+        text(
+            "select decision_criteria from experiment.experiment_versions"
+            " where approved_at is not null"
+        )
+    ).all()
+    is_pre = migrated.execute(text("select current_database()")).scalar() == "posong_demo_pre"
+    assert len(rows) == (0 if is_pre else 1)
+    for (criteria,) in rows:
+        assert criteria["metrics"] == ["promo", "total", "nonpromo"]
+        assert len(criteria["rules"]) == 6
+
+
+# 승인하지 않은 새 판과 새 테이블마다 한 줄. 이미 줄이 있는 DB에서도 들어가게 겹치지 않는 값을 쓴다.
+_PLAN_AND_RECORD = """
+with experiment as (
+    insert into experiment.experiments (experiment_code, campaign_id, slot_id, name, created_by)
+    select 'TEST-0005', campaign_id, slot_id, '시험', 'test' from experiment.experiments limit 1
+    returning experiment_id
+),
+version as (
+    insert into experiment.experiment_versions
+        (experiment_id, version_no, starts_at, ends_at, created_by)
+    select experiment_id, 1, '2000-01-01', '2000-01-15', 'test' from experiment
+    returning version_id
+),
+promotion as (
+    insert into experiment.experiment_version_promotions
+    select version_id, (select min(promotion_id) from marketing.promotions) from version
+),
+plan as (
+    insert into experiment.experiment_plan_drafts
+        (experiment_id, draft_no, min_lift_amount, min_lift_reason, comparison_products)
+    select experiment_id, 1, 4000, '1인당 평균 결제액의 5%', '[]' from experiment
+),
+record as (
+    insert into experiment.record_drafts
+        (experiment_id, metrics, ai_recommendation, empty_reasons, as_of_at)
+    select experiment_id, '{}', 'hold', '{}', '2000-01-15' from experiment
+),
+removed as (
+    insert into experiment.removed_products (experiment_id, product_id, removed_at, created_by)
+    select experiment_id, (select min(product_id) from catalog.products), '2000-01-02', 'test'
+    from experiment
+),
+confirmation as (
+    insert into experiment.substitute_confirmations
+        (doc_as_of, confirmation_code, base_product_id, target_product_id,
+         direction, status, valid_from, valid_to, confirmed_on)
+    select '2000-01-01', 'TEST', min(product_id), max(product_id),
+        'both', 'confirmed', '2000-01-01', '2000-02-29', '2000-01-01'
+    from catalog.products
+),
+chunk as (
+    insert into experiment.document_chunks
+    select 'TEST/v1/1/1', 1, 'TEST', '시험 문서', '제1조', 'v1', '2000-01-01', '일반',
+        '찾을 글', '읽을 글', array_fill(0.1, array[1024])::vector
+)
+insert into experiment.users
+values ('test', 'test@example.com', '시험', 'promo_marketer', 'hash')
+"""
+
+
+@pytest.fixture
+def plan_and_record(migrated: Connection) -> Connection:
+    migrated.execute(text(_PLAN_AND_RECORD))
+    return migrated
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize(
+    "change",
+    [
+        "experiment_versions set decision_criteria = 'null'",
+        "substitute_confirmations set direction = null",
+        "substitute_confirmations set status = 'not_substitute'",
+        "substitute_confirmations set target_product_id = base_product_id",
+        "substitute_confirmations set valid_to = '1999-12-31'",
+        "document_chunks set security_level = '비밀'",
+        "users set email = 'Test@example.com'",
+        "users set role = 'admin'",
+    ],
+)
+def test_wrong_plan_or_document_is_rejected(plan_and_record: Connection, change: str) -> None:
+    mine = {
+        "experiment_versions": "created_by = 'test'",
+        "substitute_confirmations": "confirmation_code = 'TEST'",
+        "document_chunks": "doc_code = 'TEST'",
+        "users": "user_id = 'test'",
+    }[change.split()[0]]
+    with pytest.raises(IntegrityError, match="check constraint"):
+        plan_and_record.execute(text(f"update experiment.{change} where {mine}"))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_approval_needs_decision_criteria(plan_and_record: Connection) -> None:
+    with pytest.raises(IntegrityError, match="approved_criteria_check"):
+        plan_and_record.execute(
+            text(
+                "update experiment.experiment_versions set approved_by = 'test',"
+                " approved_at = '1999-12-31', min_lift_amount = 4000,"
+                " required_n_status = 'not_computable' where created_by = 'test'"
+            )
+        )
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_only_an_existing_draft_can_be_applied(plan_and_record: Connection) -> None:
+    change = (
+        "update experiment.experiment_versions set applied_draft_no = {} where created_by = 'test'"
+    )
+    plan_and_record.execute(text(change.format(1)))
+    with pytest.raises(IntegrityError, match="applied_draft_fkey"):
+        plan_and_record.execute(text(change.format(2)))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_plan_draft_has_both_amount_and_reason(plan_and_record: Connection) -> None:
+    with pytest.raises(IntegrityError, match="min_lift_check"):
+        plan_and_record.execute(
+            text(
+                "insert into experiment.experiment_plan_drafts"
+                " (experiment_id, draft_no, min_lift_amount, comparison_products)"
+                " select experiment_id, 2, 4000, '[]' from experiment.experiment_plan_drafts"
+            )
+        )
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize(("metrics", "funnel"), [("null", "{}"), ("[]", "{}"), ("{}", "null")])
+def test_wrong_record_draft_is_rejected(
+    plan_and_record: Connection, metrics: str, funnel: str
+) -> None:
+    with pytest.raises(IntegrityError, match="check constraint"):
+        plan_and_record.execute(
+            text(
+                "insert into experiment.record_drafts"
+                " (experiment_id, metrics, funnel, ai_recommendation, empty_reasons, as_of_at)"
+                f" select experiment_id, '{metrics}', '{funnel}', 'hold', '{{}}', as_of_at"
+                " from experiment.record_drafts"
+            )
+        )
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize("table", ["experiment_plan_drafts", "record_drafts", "removed_products"])
+@pytest.mark.parametrize(
+    "change", ["update experiment.{} set experiment_id = 0", "delete from experiment.{}"]
+)
+def test_drafts_and_removed_products_reject_changes(
+    plan_and_record: Connection, table: str, change: str
+) -> None:
+    with pytest.raises(DBAPIError, match="추가만 할 수 있다"):
+        plan_and_record.execute(text(change.format(table)))
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+def test_promotions_of_approved_version_are_frozen(plan_and_record: Connection) -> None:
+    # 승인 전의 판에는 _PLAN_AND_RECORD가 이미 넣었다.
+    with pytest.raises(DBAPIError, match="바꿀 수 없다"):
+        plan_and_record.execute(
+            text(
+                "insert into experiment.experiment_version_promotions"
+                " select v.version_id, p.promotion_id"
+                " from experiment.experiment_versions v, marketing.promotions p"
+                " where v.approved_at is not null"
+            )
+        )
