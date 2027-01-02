@@ -197,3 +197,36 @@ def test_append_only_tables_reject_changes(one_run: Connection, table: str, chan
 def test_reader_cannot_read_new_tables(migrated: Connection, table: str) -> None:
     query = "select has_table_privilege('operis_reader', :table, 'select')"
     assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is False
+
+
+def test_coverage_has_the_same_row_for_each_group(migrated: Connection) -> None:
+    rows = migrated.execute(
+        text(
+            "select arm_code, count(*), count(*) filter (where status <> 'complete'),"
+            " md5(string_agg((to_jsonb(c) - 'arm_code')::text, ',' order by stream, coverage_date))"
+            " from experiment.collection_day_coverage c group by 1 order by 1"
+        )
+    ).all()
+    name = migrated.execute(text("select current_database()")).scalar()
+    if name == "posong_demo_pre":
+        assert rows == []
+        return
+    a, b = rows
+    partial = 1 if name in ("posong_demo_offset", "posong_demo_gap") else 0
+    assert (a[0], b[0]) == ("A", "B")
+    assert a[1:] == b[1:]
+    assert a[1:3] == (28, partial)
+
+
+@pytest.mark.parametrize("migrated", ["offset"], indirect=True)
+@pytest.mark.parametrize("arm", ["'both'", "null", "default", "'A'"])
+def test_wrong_coverage_group_is_rejected(migrated: Connection, arm: str) -> None:
+    # 'A'는 이미 있는 줄과 겹친다.
+    with pytest.raises(IntegrityError):
+        migrated.execute(
+            text(
+                "insert into experiment.collection_day_coverage"
+                " (experiment_id, coverage_date, stream, status, arm_code)"
+                f" values (1, '2027-01-21', 'event', 'complete', {arm})"
+            )
+        )
