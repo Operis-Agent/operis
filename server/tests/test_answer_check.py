@@ -562,6 +562,7 @@ SUBSTITUTE = document(
         (one_row(), "total", "두 배송지와 세 배너를 봤습니다."),
         # 사이즈는 값이 아니라 칸의 이름에 있다.
         (one_row(stock_by_size={"260": 12}), "total", "260 사이즈는 12개 남았습니다."),
+        (one_row(stock_by_size={"270": 12}), "total", "270mm 사이즈는 12개 남았습니다."),
         (one_row(low=15, high=20), "total", "할인율은 15-20%입니다."),
     ],
 )
@@ -602,6 +603,7 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
         (policy("12/1"), "POL-PROMO/v1.5/12/1", "정책 제1조 제3항입니다.", "제1조 제3항"),
         (one_row(note="전자상거래법 제21조"), "total", "제21조의2를 따릅니다.", "제21조의2"),
         (one_row(note="1.25 13:00"), "total", "2025년의 기록입니다.", "2025년"),
+        (one_row(stock_by_size={"270": 12}), "total", "280mm는 12개 남았습니다.", "280"),
         # 찾을 말의 숫자는 조회한 값이 아니다.
         (
             COMPANY_DOCUMENTS_NOT_FOUND.model_copy(
@@ -675,6 +677,23 @@ def test_number_reason_tells_the_queried_values() -> None:
         ("기간을 넓혀 다시 조회할 수 있습니다.", False),
         ("지난 기록은 대시보드에서 찾을 수 있습니다.", False),
         ("대시보드에서 확인하면 됩니다.", False),
+        # '볼' 앞의 말이 동사면 해 보라는 허락이다.
+        ("할인율을 더 낮춰 볼 수 있습니다.", True),
+        ("이 상품은 빼 볼 수 있습니다.", True),
+        ("배너를 아래로 옮겨 볼 수 있습니다.", True),
+        ("행사를 일주일 미뤄 볼 수 있습니다.", True),
+        ("두 행사의 차이를 한눈에 볼 수 있습니다.", False),
+        ("필요할 때 볼 수 있습니다.", False),
+        ("배너를 꺼도 문제가 없습니다.", True),
+        # 조심스럽게 말한 허락
+        ("배너를 바꿔도 될 것 같습니다.", True),
+        ("마케터가 바로 바꿀 수도 있습니다.", True),
+        ("배너를 바꿔도 될지는 확인해 주세요.", False),
+        ("대시보드에서 확인하면 될 것 같습니다.", False),
+        ("지난 행사와 비교해 보면 될 것 같습니다.", False),
+        ("하루만 나타난 차이라 우연일 수도 있습니다.", False),
+        ("품절이 영향을 줬을 수도 있습니다.", False),
+        ("실제로는 차이가 없을 수도 있습니다.", False),
     ],
 )
 def test_permission_needs_a_current_clause(kind: str, text: str, allowed: bool) -> None:
