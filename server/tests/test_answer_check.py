@@ -560,6 +560,15 @@ SUBSTITUTE = document(
         ),
         (one_row(views=0), "total", "한 번도 보지 않아 0회입니다."),
         (one_row(), "total", "두 배송지와 세 배너를 봤습니다."),
+        # '약'이 붙어도 시각은 시각으로, 배수는 글로 읽는다.
+        (STOCK_SOLD_OUT, "PRD-00163", "1월 26일 약 9시 34분, 약 09:34부터 품절이었습니다."),
+        (
+            one_row(note="1.25 13:00~16:30"),
+            "total",
+            "1월 25일 오후 약 1시부터 약 4시 30분까지입니다.",
+        ),
+        (one_row(note="B그룹이 2배"), "total", "B그룹이 약 2배 많습니다."),
+        (one_row(hours=10.8), "total", "약 10시간 품절이었습니다."),
         # 사이즈는 값이 아니라 칸의 이름에 있다.
         (one_row(stock_by_size={"260": 12}), "total", "260 사이즈는 12개 남았습니다."),
         (one_row(stock_by_size={"270": 12}), "total", "270mm 사이즈는 12개 남았습니다."),
@@ -592,6 +601,11 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
         (PRODUCT_SALES_COMPARISON, "total", "1월 28일 9시 집계입니다.", "1월 28일 9시 집계"),
         (PRODUCT_VIEWS_HOME_BANNER, "home_banner", "B그룹의 10분의 1만 봤습니다.", "10분의 1"),
         (PRODUCT_VIEWS_HOME_BANNER, "home_banner", "B그룹이 두 배, 10배 많습니다.", "두 배, 10배"),
+        # 같은 숫자가 있어도 배수와 시각의 근거는 아니다.
+        (one_row(count=2), "total", "B그룹이 약 2배 많습니다.", "2배"),
+        (one_row(count=10), "total", "B그룹의 약 10분의 1만 봤습니다.", "10분의 1"),
+        (one_row(count=9), "total", "약 9시부터 줄었습니다.", "9시"),
+        (STOCK_SOLD_OUT, "PRD-00163", "1월 21일 약 9시 34분부터입니다.", "1월 21일 9시 34분"),
         (STOCK_SOLD_OUT, "PRD-00163", "PRD-00164는 품절입니다.", "PRD-00164"),
         (OTHER_PROMOTIONS_BOOTS, "PRM-PRACTICE-06", "2월 5일에 끝납니다.", "2월 5일"),
         (
