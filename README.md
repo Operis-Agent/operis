@@ -35,12 +35,18 @@ npm install
 npm run dev
 ```
 
-worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 점검과 조사를 만들기 전이라 아직 처리할 작업은 없다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker는 아직 켜지 않는다. 켜면 점검이 넣은 조사가 실패로 끝난다.
 
 ```bash
 cd server
 uv run --env-file .env python -m operis.worker check   # 점검 worker
 uv run --env-file .env python -m operis.worker ai      # AI worker
+```
+
+`.env`에 `DAILY_CHECK_ENABLED=true`를 적으면 점검 worker가 매일 오전 7시에 점검하고, 보관 기간이 지난 고객별 기록을 지운다. 적지 않으면 꺼져 있다. 기준 시각이 없는 DB의 점검은 실패하고 로그에 남는다. 점검만 바로 한 번 돌리려면 아래 명령을 쓴다.
+
+```bash
+uv run --env-file .env python -m operis.worker.daily_check offset
 ```
 
 ## 시연 DB
