@@ -3,6 +3,7 @@
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import pytest
 from sqlalchemy.orm import Session
 
 from operis.agent.investigation.flow import _is_missing
+from operis.agent.llm.schema import WrongFormat
 from operis.contracts.investigation_request import InvestigationRequest
 from operis.contracts.investigation_result import FAILED, Investigation, InvestigationResult
 from operis.contracts.investigation_result_fakes import RESULT
@@ -169,14 +171,17 @@ def test_error_in_code_also_closes_the_investigation(
     assert last_run(checked)[0] == "failed"
 
 
+@pytest.mark.parametrize("wants_stop", [False, True], ids=["더 보려 함", "마지막에 멈추자고 함"])
 def test_stops_after_twelve_queries(
-    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wants_stop: bool
 ) -> None:
-    answers = json.loads(FAKES.read_text(encoding="utf-8"))
-    choose = next(each for each in answers if each["step"] == "choose_source")
-    judge = next(each for each in answers if each["step"] == "judge")
-    others = [each for each in answers if each["step"] in ("hypotheses", "write_result")]
-    use_answers(tmp_path, monkeypatch, [*others, *[choose, judge] * 11])
+    with change_answers(tmp_path, monkeypatch) as answers:
+        others = [each for each in answers if each["step"] in ("hypotheses", "write_result")]
+        choose = next(each for each in answers if each["step"] == "choose_source")
+        judge = next(each for each in answers if each["step"] == "judge")
+        last = deepcopy(judge)
+        last["response"]["answer"]["wants_stop"] = wants_stop
+        answers[:] = [*others, *[choose, judge] * 9, choose, last]
 
     saved = run(checked)
 
@@ -188,6 +193,28 @@ def test_stops_after_twelve_queries(
         "price_change": "query_limit",
         "other_promo": "query_limit",
     }
+
+
+def test_everything_explained_at_the_last_query_is_explained(
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with change_answers(tmp_path, monkeypatch) as answers:
+        others = [each for each in answers if each["step"] in ("hypotheses", "write_result")]
+        pairs = [each for each in answers if each["step"] in ("choose_source", "judge")]
+        answers[:] = [*others, *pairs[:2] * 6, *pairs]
+    saved = run(checked)
+    assert len(saved.queries) == 12
+    assert saved.result is not None and saved.result.stop_reason == "explained"
+
+
+def test_ai_cannot_say_it_stopped_early(
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with change_answers(tmp_path, monkeypatch) as answers:
+        judged = steps_of(answers, "judge")[0]["answer"]["hypotheses"]
+        judged[1]["unverified_reason"] = "stopped_early"
+    with pytest.raises(WrongFormat, match="unverified_reason"):
+        run_investigation(checked, "offset", REQUEST)
 
 
 def test_missed_hypotheses_are_filled_in(
