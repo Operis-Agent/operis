@@ -10,11 +10,11 @@ from docx.oxml import parse_xml
 from docx.oxml.ns import nsdecls
 from docx.styles.style import ParagraphStyle
 
-from operis.ingestion.documents.extract import _join_lines, extract_blocks
+from operis.ingestion.documents.extract import Heading, _join_lines, extract_blocks
 
 
-def text_at(x: int, y: int, text: str) -> str:
-    return f"BT /F1 10 Tf {x} {y} Td ({text}) Tj ET\n"
+def text_at(x: int, y: int, text: str, size: int = 10) -> str:
+    return f"BT /F1 {size} Tf {x} {y} Td ({text}) Tj ET\n"
 
 
 def box(x: int, y: int, width: int, height: int) -> str:
@@ -70,14 +70,14 @@ def test_pdf_keeps_order_and_drops_watermark_and_footer(tmp_path: Path) -> None:
         tmp_path / "rule.PDF",
         WATERMARK + first + text_at(250, 30, "Rule \xb7 v1.3 \xb7 1 / 2"),
         WATERMARK
-        + text_at(50, 700, "1 / 2 of the fee")
+        + text_at(50, 700, "1. 1 / 2 of the fee")
         + text_at(250, 30, "Rule \xb7 v1.3 \xb7 2 / 2"),
     )
     assert extract_blocks(path) == [
         "Article 1",
         [["Code", "Rate"], ["PRD-00001", "up to 30%"]],
         "After the table",
-        "1 / 2 of the fee",
+        "1. 1 / 2 of the fee",
     ]
 
 
@@ -86,6 +86,49 @@ def test_last_line_that_is_not_a_footer_stays(tmp_path: Path) -> None:
         tmp_path / "rule.pdf", text_at(50, 700, "Article 1") + text_at(50, 30, "1 / 2")
     )
     assert extract_blocks(path) == ["Article 1", "1 / 2"]
+
+
+def test_pdf_joins_lines_of_a_paragraph(tmp_path: Path) -> None:
+    path = write_pdf(
+        tmp_path / "rule.pdf",
+        text_at(50, 700, "Discount rule", size=13)
+        + text_at(50, 680, "Codes such as PRD-")
+        + text_at(50, 664, "00001 are kept")
+        + text_at(50, 648, "together.")
+        + text_at(50, 632, "1. A new item")
+        + text_at(50, 600, "Far from the line above,")
+        + text_at(50, 30, "Rule \xb7 v1.3 \xb7 1 / 2"),
+        text_at(50, 700, "it goes on.") + text_at(50, 680, "Next title", size=11),
+    )
+    blocks = extract_blocks(path)
+    assert blocks == [
+        "Discount rule",
+        "Codes such as PRD-00001 are kept together.",
+        "1. A new item",
+        "Far from the line above, it goes on.",
+        "Next title",
+    ]
+    assert [isinstance(block, Heading) for block in blocks] == [True, False, False, False, True]
+
+
+def test_pdf_joins_a_table_that_crosses_pages(tmp_path: Path) -> None:
+    def table(y: int, *rows: str) -> str:
+        return "".join(
+            box(50, y - 20 * index, 100, 20) + text_at(55, y - 20 * index + 5, row)
+            for index, row in enumerate(rows)
+        )
+
+    path = write_pdf(
+        tmp_path / "rule.pdf",
+        table(600, "Code", "A"),
+        table(700, "Code", "B") + table(500, "Code", "C"),
+        table(700, "Other", "D"),
+    )
+    assert extract_blocks(path) == [
+        [["Code"], ["A"], ["B"]],
+        [["Code"], ["C"]],
+        [["Other"], ["D"]],
+    ]
 
 
 @pytest.mark.parametrize(
@@ -157,7 +200,8 @@ def test_word_restores_numbers_and_keeps_order(tmp_path: Path) -> None:
     steps = add_list(document, ("decimal", "%1."), ("decimal", "%1.%2"))
     other = add_list(document, ("decimal", "%1)"))
     dots = add_list(document, ("bullet", "o"))
-    document.add_paragraph("6-4. 대응")
+    document.add_heading(" ", level=2)
+    document.add_heading("6-4. 대응", level=3)
     add_item(document, steps, "기간을 정한다")
     add_item(document, steps, "시작일", level=1)
     add_item(document, steps, "종료일", level=1)
@@ -171,7 +215,9 @@ def test_word_restores_numbers_and_keeps_order(tmp_path: Path) -> None:
     document.add_paragraph("")
     document.add_paragraph("첫 줄\n둘째 줄")
 
-    assert extract_blocks(saved(document, tmp_path)) == [
+    blocks = extract_blocks(saved(document, tmp_path))
+    assert [block for block in blocks if isinstance(block, Heading)] == ["6-4. 대응"]
+    assert blocks == [
         "6-4. 대응",
         "1. 기간을 정한다",
         "1.1 시작일",
