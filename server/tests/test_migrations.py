@@ -190,7 +190,10 @@ def test_append_only_tables_reject_changes(one_run: Connection, table: str, chan
         one_run.execute(text(change.format(table)))
 
 
-@pytest.mark.parametrize("table", ["conversations", "runs", "calls", "answer_check_failures"])
+@pytest.mark.parametrize(
+    "table",
+    ["conversations", "runs", "calls", "answer_check_failures", "procrastinate_jobs"],
+)
 def test_reader_cannot_read_new_tables(migrated: Connection, table: str) -> None:
     query = "select has_table_privilege('operis_reader', :table, 'select')"
     assert migrated.execute(text(query), {"table": f"experiment.{table}"}).scalar() is False
