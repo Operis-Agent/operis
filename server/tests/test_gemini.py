@@ -13,7 +13,7 @@ import pytest
 from operis.agent.llm import client as client_module
 from operis.agent.llm import gemini, prompts
 from operis.agent.llm.client import LlmClient
-from operis.agent.llm.schema import TOOL_PARAMS, schema_to_send
+from operis.agent.llm.schema import TOOL_PARAMS, WrongFormat, read_answer, schema_to_send
 from operis.contracts.llm_call import LlmRequest, LlmResponse
 from operis.contracts.run_log import CallRecord
 from operis.data_access.tools import (
@@ -355,3 +355,13 @@ def test_unknown_tool_is_an_error() -> None:
     )
     with pytest.raises(ValueError, match="no_such"):
         schema_to_send(request)
+
+
+def test_names_the_ai_made_up_are_not_sent_back() -> None:
+    schema: dict[str, Any] = {
+        "type": "object",
+        "properties": {"notes": {"type": "object", "additionalProperties": {"type": "string"}}},
+    }
+    with pytest.raises(WrongFormat) as caught:
+        read_answer('{"notes": {"\\u0043US-000001": 1}}', schema, has_tools=False)
+    assert str(caught.value) == '$.notes.<이름>: type "string"'

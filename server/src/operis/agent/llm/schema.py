@@ -127,15 +127,32 @@ def _chosen(value: dict[str, Any], schema: dict[str, Any]) -> dict[str, JsonValu
 def check(value: Any, schema: dict[str, JsonValue]) -> None:
     errors = sorted(Draft202012Validator(schema).iter_errors(value), key=lambda e: e.json_path)
     if errors:
-        raise WrongFormat("\n".join(map(_explain, errors[:5])))
+        known = _property_names(schema)
+        raise WrongFormat("\n".join(_explain(each, known) for each in errors[:5]))
 
 
-def _explain(error: ValidationError) -> str:
+def _property_names(schema: Any) -> set[str]:
+    """형식에 적힌 칸의 이름."""
+    if isinstance(schema, list):
+        return {name for each in schema for name in _property_names(each)}
+    if not isinstance(schema, dict):
+        return set()
+    own = schema.get("properties")
+    names = set(own) if isinstance(own, dict) else set[str]()
+    return names | {name for each in schema.values() for name in _property_names(each)}
+
+
+def _explain(error: ValidationError, known: set[str]) -> str:
     """틀린 곳과 지킬 규칙. error.message에는 AI가 쓴 값이 들어 있어 쓰지 않는다."""
     rule: Any = error.validator_value
     if error.validator == "additionalProperties" and isinstance(error.schema, dict):
         rule = {"쓸 수 있는 칸": list(error.schema.get("properties", {}))}
-    return f"{error.json_path}: {error.validator} {json.dumps(rule, ensure_ascii=False)[:500]}"
+    # 이름을 마음대로 짓는 칸이면 경로에도 AI가 쓴 말이 들어 있다.
+    parts = [
+        f"[{part}]" if isinstance(part, int) else f".{part}" if part in known else ".<이름>"
+        for part in error.absolute_path
+    ]
+    return f"${''.join(parts)}: {error.validator} {json.dumps(rule, ensure_ascii=False)[:500]}"
 
 
 def _refuse(_: str) -> None:
