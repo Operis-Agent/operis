@@ -6,7 +6,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from pydantic import JsonValue, ValidationError
-from sqlalchemy import ARRAY, FetchedValue, column, func, select, table, update
+from sqlalchemy import ARRAY, FetchedValue, column, func, select, table, text, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from operis.contracts.investigation_request import InvestigationRequest
@@ -17,6 +17,7 @@ from operis.contracts.investigation_result import (
     Sentence,
     SentenceKind,
 )
+from operis.contracts.investigation_start import CheckSummary, InvestigationStart
 from operis.contracts.tool_result import KST, ProductConditions, ToolResult
 from operis.data_access.operis_db.orm import Base, CleanText, storable
 
@@ -30,6 +31,24 @@ _checks = table(
     column("status"),
     schema="experiment",
 )
+
+
+_READ_START = """
+select i.experiment_id, i.check_id, i.question_text, c.target_date, c.status, c.streak_days,
+       c.excluded_dates, c.as_of_at, v.starts_at, v.ends_at, p.carryover
+from experiment.investigations i
+join experiment.daily_checks c using (check_id)
+join experiment.approved_versions v on v.experiment_id = i.experiment_id
+left join experiment.investigations p on p.investigation_id = i.prev_investigation_id
+where i.investigation_id = :investigation_id
+"""
+
+_READ_METRICS = """
+select metric, scope, a_value, b_value, diff, ci_low, ci_high
+from experiment.daily_check_metrics
+where check_id = :check_id
+order by scope, metric
+"""
 
 
 class InvestigationRow(Base):
@@ -133,6 +152,28 @@ def start_investigation(
         session.add(row)
         session.flush()
         return row.investigation_id
+
+
+def read_start(session: Session, investigation_id: int) -> InvestigationStart:
+    """시작한 조사의 점검 결과, 실험 기간, 앞 조사의 남은 의문."""
+    with session.begin():
+        row = (
+            session.execute(text(_READ_START), {"investigation_id": investigation_id})
+            .mappings()
+            .one()
+        )
+        metrics = session.execute(text(_READ_METRICS), {"check_id": row["check_id"]}).mappings()
+        return InvestigationStart(
+            experiment_id=row["experiment_id"],
+            as_of=row["as_of_at"],
+            starts_at=row["starts_at"],
+            ends_at=row["ends_at"],
+            check=CheckSummary.model_validate(
+                dict(row) | {"metrics": [dict(each) for each in metrics]}
+            ),
+            request_text=row["question_text"],
+            open_questions=str(row["carryover"] or "").splitlines(),
+        )
 
 
 def save_query(

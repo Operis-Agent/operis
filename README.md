@@ -43,6 +43,12 @@ uv run --env-file .env python -m operis.worker check   # 점검 worker
 uv run --env-file .env python -m operis.worker ai      # AI worker
 ```
 
+조사 하나는 worker 없이 돌릴 수 있다. 그날의 점검이 저장돼 있어야 한다. 답변 검사를 붙이기 전이라 가짜 AI 답으로만 돈다. 아래는 1월 27일의 가짜 답이다. 조회와 AI 호출의 기록은 지울 수 없으니 시연에 쓸 DB에서는 돌리지 않는다.
+
+```bash
+LLM_FAKE_ANSWERS=tests/fakes/investigation_offset_0127.json uv run --env-file .env python -m operis.worker.investigation offset 1 2027-01-27
+```
+
 ## 시연 DB
 
 회사 DB를 읽는 코드를 만들거나 시험할 때 쓴다. 각자 컴퓨터에 하나씩 둔다. Docker와 팀에서 받은 덤프(`posong_demo_*.sql.gz`)가 필요하다. 덤프는 저장소에 올리지 않는다.
