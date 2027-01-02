@@ -2,25 +2,38 @@
 
 import asyncio
 import logging
+import os
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import get_args
 
 import psycopg
 import pytest
 from procrastinate import App
+from procrastinate.periodic import PeriodicDeferrer
 from psycopg import sql
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from operis.data_access.operis_db import queue
 from operis.data_access.operis_db.queue import QueueName, queue_app
+from operis.data_access.operis_db.retention import purge_expired
 from operis.data_access.posong.connection import Scenario
+from operis.rules.daily_check import CheckResult
 from operis.worker import run
+from operis.worker.daily_check import SavedCheck
 
 SCENARIOS: tuple[Scenario, ...] = get_args(Scenario)
 _DB_NAME = "operis_test_queue_{}"
 _QUEUE_SQL = Path(queue.__file__).with_name("migrations") / "versions" / "0003_queue.sql"
 
 FAILING = "CUS-000001은 왜 안 샀어?"
+
+SEVEN_IN_KOREA = datetime(2027, 1, 27, 22, tzinfo=UTC)  # 1월 28일 오전 7시
+
+add_real_tasks = run.add_tasks  # fixture가 가짜 작업으로 바꾸기 전의 것
 
 Log = list[tuple[str, Scenario, str]]
 
@@ -147,3 +160,133 @@ def test_worker_fails_when_a_database_is_gone(log: Log, db_url: str) -> None:
 
     with pytest.raises(ExceptionGroup):
         asyncio.run(main(), loop_factory=asyncio.SelectorEventLoop)
+
+
+def scheduled(at: datetime) -> list[datetime]:
+    """그 시각에 켠 worker가 넣을 정기 작업의 예정 시각."""
+    app = queue_app("offset")
+    add_real_tasks(app, "offset")
+    jobs = PeriodicDeferrer(app.periodic_registry).get_previous_tasks(at.timestamp())
+    return [datetime.fromtimestamp(timestamp, UTC) for _, timestamp in jobs]
+
+
+def test_daily_check_is_scheduled_at_seven_only_when_enabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("APP_DB_URL", "postgresql://")
+    after, before = SEVEN_IN_KOREA + timedelta(minutes=1), SEVEN_IN_KOREA - timedelta(minutes=1)
+
+    monkeypatch.delenv("DAILY_CHECK_ENABLED", raising=False)
+    assert scheduled(after) == []
+    monkeypatch.setenv("DAILY_CHECK_ENABLED", "false")
+    assert scheduled(after) == []
+    monkeypatch.setenv("DAILY_CHECK_ENABLED", "true")
+    assert (scheduled(before), scheduled(after)) == ([], [SEVEN_IN_KOREA])
+    monkeypatch.setenv("DAILY_CHECK_ENABLED", "True")
+    with pytest.raises(ValueError, match="true나 false"):
+        scheduled(after)
+
+
+def test_restarted_worker_does_not_add_the_same_day_twice(
+    log: Log, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("DAILY_CHECK_ENABLED", "true")
+
+    async def start(at: datetime) -> None:
+        app = queue_app("offset")
+        add_real_tasks(app, "offset")
+        async with app.open_async():
+            deferrer = PeriodicDeferrer(app.periodic_registry)
+            await deferrer.defer_jobs(deferrer.get_previous_tasks(at.timestamp()))
+
+    def finish_jobs() -> None:
+        # 기다리는 작업이 있으면 다음 것을 넣지 않으므로, 끝난 뒤에 다시 켠 경우를 본다.
+        with psycopg.connect(url, dbname=_DB_NAME.format("offset")) as conn:
+            conn.execute("set local search_path to experiment")
+            conn.execute("update procrastinate_jobs set status = 'succeeded'")
+
+    url = os.environ["APP_DB_URL"]
+    for minutes, count in [(0, 1), (5, 1), (24 * 60, 2)]:
+        at = SEVEN_IN_KOREA + timedelta(minutes=minutes, seconds=1)
+        asyncio.run(start(at), loop_factory=asyncio.SelectorEventLoop)
+        with queue_app("offset").open() as app:
+            jobs = list(app.job_manager.list_jobs())
+        assert [(job.task_name, job.queue) for job in jobs] == [("daily_check", "check")] * count
+        finish_jobs()
+
+
+def test_daily_check_runs_for_its_own_database_and_always_purges(
+    log: Log, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    def check(scenario: Scenario) -> Iterator[SavedCheck]:
+        log.append(("check", scenario, ""))
+        result = CheckResult("no_signal", False, None, 0, None, False)
+        yield SavedCheck(1, 1, date(2027, 1, 27), result)
+        if scenario == "gap":
+            raise RuntimeError("가짜 점검이 실패함")
+        log.append(("checked", scenario, ""))
+
+    @contextmanager
+    def session(scenario: Scenario) -> Iterator[Scenario]:
+        yield scenario
+
+    def purge(scenario: Scenario) -> int:
+        log.append(("purge", scenario, ""))
+        return 0
+
+    monkeypatch.setattr(run, "add_tasks", add_real_tasks)
+    monkeypatch.setattr(run, "check_and_enqueue", check)
+    monkeypatch.setattr(run, "operis_session", session)
+    monkeypatch.setattr(run, "purge_expired", purge)
+    for scenario in SCENARIOS:
+        with queue_app(scenario).open() as app:
+            app.configure_task("daily_check", queue="check").defer(timestamp=0)
+    work_until("check", lambda: [step for step, *_ in log].count("purge") == len(SCENARIOS))
+
+    for scenario in SCENARIOS:
+        failed = scenario == "gap"
+        steps = ["check", "purge"] if failed else ["check", "checked", "purge"]
+        assert [step for step, where, _ in log if where == scenario] == steps
+        with queue_app(scenario).open() as app:
+            (job,) = app.job_manager.list_jobs()
+        assert job.status == ("failed" if failed else "succeeded")
+    assert "가짜 점검이 실패함" in caplog.text
+    assert "gap의 매일 점검을 끝내지 못함" in caplog.text
+
+
+def customer_rows(session: Session) -> int:
+    counts = [
+        f"(select count(*) from experiment.{table})"
+        for table in ("customer_events", "assignments", "assignment_errors")
+    ]
+    with session.begin():
+        return session.scalars(text("select " + " + ".join(counts))).one()
+
+
+def set_clock(session: Session, as_of: str | None) -> None:
+    with session.begin():
+        session.execute(text("delete from experiment.demo_clock"))
+        if as_of is not None:
+            session.execute(
+                text("insert into experiment.demo_clock values (true, now(), :as_of)"),
+                {"as_of": as_of},
+            )
+
+
+def test_purge_counts_three_months_by_the_demo_clock(session: Session) -> None:
+    before = customer_rows(session)
+    assert before > 0
+
+    set_clock(session, "2027-02-04 09:00+09")
+    assert purge_expired(session) == 0
+    assert customer_rows(session) == before
+
+    set_clock(session, "2027-06-01 09:00+09")
+    assert purge_expired(session) > 0
+    assert customer_rows(session) < before
+
+
+def test_purge_stops_without_a_clock(session: Session) -> None:
+    set_clock(session, None)
+    with pytest.raises(RuntimeError, match="기준 시각이 없어"):
+        purge_expired(session)

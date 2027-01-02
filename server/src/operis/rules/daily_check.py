@@ -73,6 +73,10 @@ def judge_day(facts: DayFacts, before: Streak, rule: CheckRule) -> CheckResult:
     return CheckResult("alert", declined, None, days, started_on, not before.alerted)
 
 
+def needs_investigation(status: str) -> bool:
+    return status in ("watch", "alert")
+
+
 def _has_signal(facts: DayFacts) -> bool:
     if facts.promo_diff is None or facts.nonpromo_diff is None:
         return False
@@ -86,16 +90,16 @@ def _find_issue(facts: DayFacts, rule: CheckRule) -> str | None:
         labels = "과 ".join(_MISSING_LABELS[record] for record in facts.missing)
         day = f"{facts.day.month}월 {facts.day.day}일"
         reasons.append(f"{day}의 {labels} 기록이 빠졌습니다.")
-    if _ratio_p_value(facts, rule) < rule.ratio_p_threshold:
+    if ratio_p_value(facts.n_a, facts.n_b, rule.allocation_a_bps) < rule.ratio_p_threshold:
         reasons.append(f"배정 비율이 어긋났습니다(A {facts.n_a:,}명, B {facts.n_b:,}명).")
     return " ".join(reasons) or None
 
 
-def _ratio_p_value(facts: DayFacts, rule: CheckRule) -> float:
+def ratio_p_value(n_a: int, n_b: int, allocation_a_bps: int) -> float:
     """정한 비율대로 나눴을 때 우연히 이만큼 벗어날 확률. 50:50이면 설계 2절의 식과 같다."""
-    total = facts.n_a + facts.n_b
+    total = n_a + n_b
     if total == 0:
         return 1.0
-    share = rule.allocation_a_bps / 10_000
-    z = abs(facts.n_a - total * share) / sqrt(total * share * (1 - share))
+    share = allocation_a_bps / 10_000
+    z = abs(n_a - total * share) / sqrt(total * share * (1 - share))
     return erfc(z / sqrt(2))
