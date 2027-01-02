@@ -9,8 +9,10 @@ dependencies = [
     "jsonschema",
     "langchain-google-genai>=4.6.1",
     "langgraph",
+    "pdfplumber",
     "procrastinate==3.12.0",
     "psycopg[binary]",
+    "python-docx",
     "sqlalchemy",
     "uvicorn",
 ]
