@@ -114,6 +114,8 @@ class _Evidence:
             return said.text in self.codes
         if said.kind == "clause" and any(_is_label_of(said.text, label) for label in self.labels):
             return True
+        if said.kind == "clause" and "조" not in said.text:
+            return said.text in self.phrases  # '제21조 제1항'은 다른 조의 '제1항'의 근거가 아니다
         if said.kind in ("phrase", "clause"):
             # '제21조 제1항'은 '21조'의 근거다.
             # '1.5배'는 '5배'의, '제21조의2'는 '21조'의 근거가 아니다.
