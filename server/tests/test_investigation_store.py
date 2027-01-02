@@ -230,7 +230,12 @@ def test_failed_query_keeps_only_what_the_tool_accepted(
         session,
         investigation_id,
         source="stock",
-        params={"size_code": "CUS-000001", "period_from": period_from, "period_to": period_to},
+        params={
+            "CUS-000002": True,
+            "size_code": "CUS-000001",
+            "period_from": period_from,
+            "period_to": period_to,
+        },
         selection_reason=" \0",
         result=refused,
         duration_ms=0,
