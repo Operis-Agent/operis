@@ -7,7 +7,7 @@
 """
 
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
@@ -52,9 +52,10 @@ class SavedCheck:
 def check_and_enqueue(scenario: Scenario, now: datetime | None = None) -> Iterator[SavedCheck]:
     """run_daily_checks처럼 점검하고, 하루를 저장할 때마다 그날의 조사를 넣는다.
 
-    조사를 넣지 못하면 다음 날을 점검하지 않고 멈춘다. 다시 돌리면 마지막 점검의 조사부터 넣으므로
-    빠지는 날이 없다.
+    그날의 조사를 넣지 못하면 그 실험은 거기서 멈춘다. 다시 돌리면 마지막 점검의 조사부터 넣는다.
+    그것도 넣지 못하면 점검은 계속한다. queue가 고장 나도 새 알림은 나가야 한다.
     """
+    errors: list[Exception] = []
     with queue_app(scenario).open() as app:
         with operis_session(scenario, now) as session, session.begin():
             left = [
@@ -62,10 +63,21 @@ def check_and_enqueue(scenario: Scenario, now: datetime | None = None) -> Iterat
                 for check in last_checks_without_investigation(session)
             ]
         for experiment_id, day, status in left:
-            _enqueue(app, experiment_id, day, status)
-        for check in run_daily_checks(scenario, now):
+            try:
+                _enqueue(app, experiment_id, day, status)
+            except Exception as error:
+                error.add_note(f"{scenario}의 실험 {experiment_id}, {day}의 조사를 넣지 못함")
+                errors.append(error)
+
+        def enqueue(check: SavedCheck) -> None:
             _enqueue(app, check.experiment_id, check.target_date, check.result.status)
-            yield check
+
+        try:
+            yield from run_daily_checks(scenario, now, after_save=enqueue)
+        except ExceptionGroup as group:
+            errors.extend(group.exceptions)
+    if errors:
+        raise ExceptionGroup("점검하거나 조사를 넣는 일을 끝내지 못했습니다.", errors)
 
 
 def _enqueue(app: App, experiment_id: int, day: date, status: str) -> None:
@@ -81,7 +93,11 @@ def _enqueue(app: App, experiment_id: int, day: date, status: str) -> None:
     enqueue_investigation(app, request)
 
 
-def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> Iterator[SavedCheck]:
+def run_daily_checks(
+    scenario: Scenario,
+    now: datetime | None = None,
+    after_save: Callable[[SavedCheck], None] | None = None,
+) -> Iterator[SavedCheck]:
     """밀린 날까지 점검해 하루를 저장할 때마다 내준다. now가 없으면 DB의 시연 시계를 쓴다.
 
     끝까지 꺼내야 모두 점검한다. 뒤의 날이 실패해도 앞서 저장한 점검은 이미 받은 것이다.
@@ -104,7 +120,10 @@ def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> Iterato
         for rule, days in todo:
             try:
                 for day, as_of in days:
-                    yield _check_day(session, scenario, rule, day, as_of, run_at)
+                    check = _check_day(session, scenario, rule, day, as_of, run_at)
+                    yield check
+                    if after_save is not None:
+                        after_save(check)
             except Exception as error:
                 error.add_note(f"{scenario}의 실험 {rule.experiment_id} 점검이 멈춤")
                 errors.append(error)

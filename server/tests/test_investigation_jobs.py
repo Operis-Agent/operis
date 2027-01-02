@@ -131,7 +131,7 @@ def test_lost_investigation_is_queued_first_next_time(
         return good(app, request)
 
     monkeypatch.setattr(daily_check, "enqueue_investigation", broken)
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ExceptionGroup):
         check(at(28))
     # 점검은 남고, 조사를 넣지 못한 날 뒤로는 점검하지 않는다.
     assert rows(conn, "target_date") == [(jan(d),) for d in (21, 22, 23)]
@@ -139,6 +139,22 @@ def test_lost_investigation_is_queued_first_next_time(
     monkeypatch.setattr(daily_check, "enqueue_investigation", good)
     check(at(28))
     assert queued_days(app) == [f"2027-01-{d}" for d in (21, 23, 25, 26, 27)]
+
+
+def test_broken_queue_does_not_hold_back_new_alerts(
+    conn: psycopg.Connection, check: Check, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(app: App, request: InvestigationRequest) -> int | None:
+        raise ConnectionError
+
+    monkeypatch.setattr(daily_check, "enqueue_investigation", broken)
+    for day in range(22, 29):
+        try:
+            check(at(day))
+        except ExceptionGroup as group:
+            assert all(isinstance(e, ConnectionError) for e in group.exceptions)
+
+    assert rows(conn, "target_date, alert_sent")[-1] == (jan(27), True)
 
 
 def test_started_investigation_is_not_queued_again(
