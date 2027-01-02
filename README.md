@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker가 처리할 작업은 아직 없다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker는 아직 켜지 않는다. 켜면 점검이 넣은 조사가 실패로 끝난다.
 
 ```bash
 cd server
