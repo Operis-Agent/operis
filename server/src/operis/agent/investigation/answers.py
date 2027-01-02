@@ -1,6 +1,6 @@
 """단계마다 AI에게 받을 형식."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -11,8 +11,10 @@ from operis.contracts.investigation_result import (
     HypothesisStatus,
     Sentence,
     Text,
-    UnverifiedReason,
 )
+
+# stopped_early는 코드만 적는다. AI가 고르면 자료를 보지 않고 미확인으로 넘길 수 있다.
+AiReason = Literal["query_failed", "missing", "low_count", "permission_denied", "query_limit"]
 
 
 class _Answer(BaseModel):
@@ -32,7 +34,7 @@ class Candidates(_Answer):
 class JudgedHypothesis(_Answer):
     hypothesis_code: Text
     status: HypothesisStatus
-    unverified_reason: UnverifiedReason | None
+    unverified_reason: AiReason | None
     evidence: Evidence
     counter_evidence: CounterEvidence
     confirmed_issues: list[ConfirmedIssue]

@@ -128,8 +128,12 @@ def _after_choice(state: State) -> Literal["query", "write_result"]:
     return "query" if state["next_query"] else "write_result"
 
 
+def _spent(state: State) -> bool:
+    return len(state["queries"]) >= MAX_QUERIES
+
+
 def _after_judge(state: State) -> Literal["choose_source", "write_result"]:
-    if state["wants_stop"] or len(state["queries"]) >= MAX_QUERIES:
+    if state["wants_stop"] or _spent(state):
         return "write_result"
     return "choose_source"
 
@@ -198,14 +202,13 @@ class _Steps:
         answer = self._ask("judge", Judgement, self._known(state))
         judged = {each.hypothesis_code: each for each in answer.hypotheses}
         before = {each.hypothesis_code: each for each in state["hypotheses"]}
-        spent = not answer.wants_stop and len(state["queries"]) >= MAX_QUERIES
         hypotheses: list[Hypothesis] = []
         for code, (label, expected) in state["expected"].items():
             if (each := judged.get(code)) is None:
                 # 이번에 빠뜨린 후보는 앞에서 정한 상태를 지킨다.
                 kept = before.get(code)
                 if kept is None or kept.unverified_reason == "stopped_early":
-                    kept = _not_judged(code, label, expected, spent)
+                    kept = _not_judged(code, label, expected, _spent(state))
                 hypotheses.append(kept)
                 continue
             try:
@@ -216,9 +219,8 @@ class _Steps:
 
     def write_result(self, state: State) -> dict[str, Any]:
         # 네 후보는 볼 수 있는 도구가 있다. 이유 없는 미확인은 도구가 없는 후보만 쓸 수 있다.
-        spent = not state["wants_stop"]
         hypotheses = [
-            _not_judged(each.hypothesis_code, each.label, each.expected, spent)
+            _not_judged(each.hypothesis_code, each.label, each.expected, _spent(state))
             if each.hypothesis_code in _KNOWN
             and each.status == "unverified"
             and each.unverified_reason is None
@@ -343,7 +345,8 @@ def _not_judged(code: str, label: str, expected: str, spent: bool) -> Hypothesis
 
 
 def _stop_reason(state: State) -> StopReason:
-    if not state["wants_stop"]:
+    unseen = any(each.unverified_reason == "query_limit" for each in state["hypotheses"])
+    if _spent(state) and (unseen or not state["wants_stop"]):
         return "query_limit"
     unverified = any(each.status == "unverified" for each in state["hypotheses"])
     return "no_more_data" if unverified else "explained"
