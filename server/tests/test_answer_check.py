@@ -554,6 +554,9 @@ SUBSTITUTE = document(
         ),
         (one_row(views=0), "total", "한 번도 보지 않아 0회입니다."),
         (one_row(), "total", "두 배송지와 세 배너를 봤습니다."),
+        # 사이즈는 값이 아니라 칸의 이름에 있다.
+        (one_row(stock_by_size={"260": 12}), "total", "260 사이즈는 12개 남았습니다."),
+        (one_row(low=15, high=20), "total", "할인율은 15-20%입니다."),
     ],
 )
 def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: str) -> None:
@@ -567,6 +570,11 @@ def test_numbers_from_the_evidence_pass(query: Any, row_key: str | None, text: s
         (PRODUCT_SALES_COMPARISON, "total", "1,400원 적습니다.", "1,400"),
         (PRODUCT_SALES_COMPARISON, "total", "약 1,300원 적습니다.", "약 1,300"),
         (PRODUCT_SALES_COMPARISON, "total", "1만 3,710원 적습니다.", "1만 3,710"),
+        # 적힌 자리까지는 같아도 너무 많이 줄여 쓴 값
+        (one_row(amount=1371), "total", "약 1,000원 적습니다.", "약 1,000"),
+        (one_row(amount=5100), "total", "1만 원 적습니다.", "1만"),
+        # 줄 하나만 붙였으면 줄의 수는 근거가 아니다.
+        (one_row(views=0.021), "total", "1회 봤습니다.", "1"),
         (PRODUCT_SALES_COMPARISON, "total", "전체의 43%가 줄었습니다.", "43"),
         # 다른 줄의 값
         (PRODUCT_SALES_COMPARISON, "PRD-00119", "1,371원 적습니다.", "1,371"),
@@ -607,6 +615,19 @@ def test_other_numbers_are_caught(query: Any, row_key: str | None, text: str, wr
     assert f"없는 숫자입니다: {wrong}. " in failures[0].reason
 
 
+def test_cited_rows_can_be_counted() -> None:
+    rows = [one_row(key, name="행사").rows[0] for key in ("PRM-A", "PRM-B", "PRM-C")]
+    query = PRODUCT_SALES_COMPARISON.model_copy(update={"rows": rows})
+
+    def checks(text: str) -> list[str]:
+        refs = [(query.query_no, "PRM-A"), (query.query_no, "PRM-B")]
+        request = answer(sentence(text, "observed", *refs), queries=[query])
+        return [failure.check for failure in find_failures(request)]
+
+    assert checks("다른 행사가 2개 있었습니다.") == []
+    assert checks("다른 행사가 4개 있었습니다.") == ["number_mismatch"]
+
+
 def test_number_reason_tells_the_queried_values() -> None:
     wrong, _ = NUMBER_PAIRS["1-1"]
     assert "1,371.01" in find_failures(wrong)[0].reason
@@ -641,6 +662,13 @@ def test_number_reason_tells_the_queried_values() -> None:
         ("날씨가 원인이 될 수 있습니다.", False),
         ("행사가 끝나면 달라질 수 있습니다.", False),
         ("그날의 유입은 알 수 없습니다.", False),
+        ("배너는 마케터가 바로 바꾸면 됩니다.", True),
+        ("배너를 바꿀 수 있으나 기록은 남기세요.", True),
+        ("진행해도 문제가 없습니다.", True),
+        ("대시보드에서 확인해 보실 수 있습니다.", False),
+        ("기간을 넓혀 다시 조회할 수 있습니다.", False),
+        ("지난 기록은 대시보드에서 찾을 수 있습니다.", False),
+        ("대시보드에서 확인하면 됩니다.", False),
     ],
 )
 def test_permission_needs_a_current_clause(kind: str, text: str, allowed: bool) -> None:

@@ -4,6 +4,7 @@
 """
 
 import re
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import date, timedelta
@@ -43,7 +44,7 @@ _TOKEN = re.compile(
         |(?:(?<![가-힣])[두세네몇]|{_NUMBER})\s?배(?![너송정포치제경열관달분]))
     |(?P<clause>(?:제\s?)?\d+조(?!각|\s?원)(?:\s?제?\s?\d+항)?|제\s?\d+항
         |(?<![A-Za-z0-9])[vV]\d+(?:\.\d+)*
-        |(?<![\d,./~-])\d{{1,2}}-\d{{1,2}}(?!\d|[,./~-]\d))
+        |(?<![\d,./~-])\d{{1,2}}-\d{{1,2}}(?!\d|[,./~-]\d|{_UNIT}))
     |(?P<code>(?<![A-Za-z0-9])(?=[A-Za-z0-9.-]*\d)
         \d*[A-Za-z][A-Za-z0-9]*(?:[.-][A-Za-z0-9]+)*)
     |(?P<moment>(?<![\d.,])
@@ -82,6 +83,7 @@ class _Evidence:
     def add(self, value: JsonValue, key: str = "") -> None:
         if isinstance(value, dict):
             for name, each in value.items():
+                self._add_text(name, is_end=False)  # 사이즈별 재고는 260이 칸의 이름이다
                 self.add(each, name)
         elif isinstance(value, list):
             for each in value:
@@ -117,8 +119,13 @@ class _Evidence:
             return False
         if said.number == 0:  # 0.021을 반올림해 0으로 적으면 본 적이 없다는 말이 된다.
             return 0 in self.numbers
-        # 적힌 자리까지 반올림(0.5는 올림)하면 같은 값이다.
-        return any(-said.place <= 2 * (value - said.number) < said.place for value in self.numbers)
+        # 적힌 자리까지 반올림(0.5는 올림)하면 같은 값이다. 1만으로 줄여 쓴 5,100처럼 자리는 맞아도
+        # 많이 다른 값은 막는다.
+        return any(
+            -said.place <= 2 * (value - said.number) < said.place
+            and (said.place <= 1 or 10 * abs(value - said.number) <= said.number)
+            for value in self.numbers
+        )
 
     def _has_moment(self, said: _Said) -> bool:
         if said.moment is None:
@@ -175,12 +182,16 @@ def _gather(sentence: Sentence, queries: Queries) -> _Evidence:
         if query.as_of:
             evidence.as_of.append(_moment(f"{query.as_of:%Y년 %m월 %d일 %H시 %M분}"))
 
+    # 붙인 줄을 세어 "2개 있습니다"라고 말한다. 한 줄이면 넣지 않는다. '1회'가 모두 맞게 된다.
+    cited = Counter(ref.query_no for ref in set(sentence.refs) if ref.row_key)
+    evidence.numbers += [Decimal(count) for count in cited.values() if count > 1]
+
     # 이름에 든 숫자(26W)를 막지 않게 이번에 조회한 상품 모두의 이름을 넣는다.
-    names: dict[str, JsonValue] = {}
+    names: dict[str, str] = {}
     for query in queries.values():
         if isinstance(query, ToolResult):
             names |= query.product_names or {}
-    evidence.add(names)
+    evidence.add(list(names.values()))
     return evidence
 
 
