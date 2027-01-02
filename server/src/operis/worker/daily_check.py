@@ -1,7 +1,9 @@
 """매일 점검. 순서는 docs/data-dashboard/daily-check.md 1, 5절.
 
-점검만 저장하고 조사는 넣지 않는다.
+밀린 날까지 점검하고, 신호가 있는 날의 조사를 AI queue에 넣는다.
   python -m operis.worker.daily_check offset
+점검만 저장하고 조사는 넣지 않는다. 연습 문제를 풀 때만 쓴다.
+  python -m operis.worker.daily_check offset --checks-only
 """
 
 import sys
@@ -10,17 +12,22 @@ from dataclasses import asdict, dataclass
 from datetime import date, datetime
 
 import psycopg
+from procrastinate import App
 from sqlalchemy.orm import Session
 
+from operis.contracts.investigation_request import InvestigationRequest
 from operis.data_access.operis_db.daily_checks import (
     ApprovedRule,
     DailyCheck,
     DailyCheckMetric,
     approved_rules,
     days_to_check,
+    last_checks_without_investigation,
     last_streak,
 )
+from operis.data_access.operis_db.investigation_jobs import enqueue_investigation
 from operis.data_access.operis_db.orm import operis_session
+from operis.data_access.operis_db.queue import queue_app
 from operis.data_access.posong.connection import Scenario, read_posong
 from operis.data_access.posong.sales_metrics import SalesMetrics, missing_records, sales_metrics
 from operis.rules.daily_check import (
@@ -30,6 +37,7 @@ from operis.rules.daily_check import (
     MissingRecord,
     Streak,
     judge_day,
+    needs_investigation,
 )
 
 
@@ -39,6 +47,38 @@ class SavedCheck:
     experiment_id: int
     target_date: date
     result: CheckResult
+
+
+def check_and_enqueue(scenario: Scenario, now: datetime | None = None) -> Iterator[SavedCheck]:
+    """run_daily_checks처럼 점검하고, 하루를 저장할 때마다 그날의 조사를 넣는다.
+
+    조사를 넣지 못하면 다음 날을 점검하지 않고 멈춘다. 다시 돌리면 마지막 점검의 조사부터 넣으므로
+    빠지는 날이 없다.
+    """
+    with queue_app(scenario).open() as app:
+        with operis_session(scenario, now) as session, session.begin():
+            left = [
+                (check.experiment_id, check.target_date, check.status)
+                for check in last_checks_without_investigation(session)
+            ]
+        for experiment_id, day, status in left:
+            _enqueue(app, experiment_id, day, status)
+        for check in run_daily_checks(scenario, now):
+            _enqueue(app, check.experiment_id, check.target_date, check.result.status)
+            yield check
+
+
+def _enqueue(app: App, experiment_id: int, day: date, status: str) -> None:
+    if not needs_investigation(status):
+        return
+    request = InvestigationRequest(
+        experiment_id=experiment_id,
+        target_date=day,
+        request_text=None,
+        requested_by=None,
+        conversation_id=None,
+    )
+    enqueue_investigation(app, request)
 
 
 def run_daily_checks(scenario: Scenario, now: datetime | None = None) -> Iterator[SavedCheck]:
@@ -130,9 +170,14 @@ def _facts(day: date, missing: list[MissingRecord], metrics: SalesMetrics) -> Da
 
 
 def main() -> None:
-    if len(sys.argv) != 2:
-        sys.exit("사용법: python -m operis.worker.daily_check 상황(예: offset)")
-    for check in run_daily_checks(sys.argv[1]):  # type: ignore[arg-type]
+    match sys.argv[1:]:
+        case [scenario]:
+            run = check_and_enqueue
+        case [scenario, "--checks-only"]:
+            run = run_daily_checks
+        case _:
+            sys.exit("사용법: python -m operis.worker.daily_check 상황(예: offset) [--checks-only]")
+    for check in run(scenario):  # type: ignore[arg-type]
         alert = " 알림" if check.result.alert_sent else ""
         print(f"{check.target_date} {check.result.status}{alert}")
 
