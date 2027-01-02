@@ -8,6 +8,7 @@ from pydantic import BaseModel, ValidationError
 from operis.agent.llm import prompts
 from operis.agent.llm.client import CustomerDataError, LlmClient
 from operis.agent.llm.rehearsal import Cut, FakeAnswer, FakeAnswers
+from operis.agent.llm.schema import WrongFormat, schema_to_send
 from operis.contracts.llm_call import LlmRequest, LlmResponse, ToolCall
 from operis.contracts.llm_call_fakes import (
     REQUEST_CHOOSE_SOURCE,
@@ -120,8 +121,7 @@ def test_fakes_come_in_order_and_every_call_is_recorded() -> None:
     assert saved[0].request_body == {
         "prompt": "볼 자료를 고른다.",
         "context": [],
-        "output_schema": {"type": "object"},
-        "tools": ["product_views", "stock"],
+        "output_schema": schema_to_send(REQUEST_CHOOSE_SOURCE),
     }
     assert saved[0].response_body == {"answer": None, "tool_call": RESPONSE["tool_call"]}
     assert saved[1].response_body is None
@@ -212,9 +212,14 @@ def test_wrong_cut_settings_are_refused() -> None:
         LlmClient(12, lambda _: None, cut=Cut(task="chat", status="ok"))
 
 
-def test_call_without_fakes_or_another_run_is_an_error() -> None:
-    with pytest.raises(RuntimeError, match="Gemini"):
-        LlmClient(12, lambda _: None).call(REQUEST_CHOOSE_SOURCE)
+def test_fake_answer_must_fit_the_schema() -> None:
+    schema: dict[str, Any] = {"type": "object", "required": ["verdict"]}
+    request = REQUEST_CHOOSE_SOURCE.model_copy(update={"output_schema": schema})
+    with pytest.raises(WrongFormat, match="verdict"):
+        LlmClient(12, lambda _: None, fakes=fakes(RESPONSE_ANSWER)).call(request)
+
+
+def test_another_run_is_an_error() -> None:
     with pytest.raises(ValueError, match="run_id"):
         LlmClient(13, lambda _: None, fakes=fakes(RESPONSE_ANSWER)).call(REQUEST_CHOOSE_SOURCE)
 
