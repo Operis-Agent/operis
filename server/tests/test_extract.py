@@ -186,6 +186,35 @@ def test_word_restores_numbers_and_keeps_order(tmp_path: Path) -> None:
     ]
 
 
+def test_merged_cells_count_their_number_once(tmp_path: Path) -> None:
+    document = docx.Document()
+    steps = add_list(document, ("decimal", "%1."))
+    table = document.add_table(rows=3, cols=2)
+    table.cell(0, 0).merge(table.cell(0, 1))
+    table.cell(1, 0).merge(table.cell(2, 0))
+    for row, text in ((0, "가로"), (1, "세로")):
+        add_item(document, steps, text)
+        paragraph = document.paragraphs[-1]._p
+        table.cell(row, 0).paragraphs[0]._p.getparent().replace(
+            table.cell(row, 0).paragraphs[0]._p, paragraph
+        )
+    add_item(document, steps, "표 다음")
+
+    assert extract_blocks(saved(document, tmp_path)) == [
+        [["1. 가로", "1. 가로"], ["2. 세로", ""], ["2. 세로", ""]],
+        "3. 표 다음",
+    ]
+
+
+def test_table_inside_a_cell_stops(tmp_path: Path) -> None:
+    document = docx.Document()
+    cell = document.add_table(rows=1, cols=1).cell(0, 0)
+    cell.text = "바깥 칸"
+    cell.add_table(rows=1, cols=1)
+    with pytest.raises(ValueError, match="바깥 칸"):
+        extract_blocks(saved(document, tmp_path))
+
+
 @pytest.mark.parametrize(
     ("number_format", "extra"),
     [

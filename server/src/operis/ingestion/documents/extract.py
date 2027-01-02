@@ -69,15 +69,25 @@ def _word_blocks(document: Document) -> list[Block]:
     blocks: list[Block] = []
     for item in document.iter_inner_content():
         if isinstance(item, Table):
-            blocks.append(
-                [
-                    [" ".join(map(text, cell.paragraphs)).replace("\n", " ") for cell in row.cells]
-                    for row in item.rows
-                ]
-            )
+            blocks.append(_word_rows(item, text))
         else:
             blocks += [line for line in text(item).split("\n") if line.strip()]
     return blocks
+
+
+def _word_rows(table: Table, text: Callable[[Paragraph], str]) -> list[list[str]]:
+    """합친 칸은 차지한 자리마다 같은 글을 준다."""
+    texts: dict[Any, str] = {}
+    rows: list[list[str]] = []
+    for row in table.rows:
+        cells = row.cells
+        for cell in cells:
+            if cell.tables:
+                raise ValueError(f"칸 안에 든 표는 꺼내지 못한다: {cell.text[:30]}")
+            if cell._tc not in texts:
+                texts[cell._tc] = " ".join(map(text, cell.paragraphs)).replace("\n", " ")
+        rows.append([texts[cell._tc] for cell in cells])
+    return rows
 
 
 def _numbered_text(document: Document) -> Callable[[Paragraph], str]:
