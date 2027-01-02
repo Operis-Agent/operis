@@ -1,19 +1,24 @@
 """worker 하나가 상황별 DB 다섯 개에서 자기 queue의 작업을 꺼내 실행한다."""
 
 import asyncio
+import json
 import logging
 import os
 import signal
 import sys
 from typing import get_args
 
-from procrastinate import App
+from procrastinate import App, JobContext
+from pydantic import JsonValue
 
+from operis.contracts.investigation_request import InvestigationRequest
+from operis.data_access.operis_db.investigation_jobs import INVESTIGATION_TASK, queued_at
 from operis.data_access.operis_db.orm import operis_session
 from operis.data_access.operis_db.queue import QueueName, queue_app
 from operis.data_access.operis_db.retention import purge_expired
 from operis.data_access.posong.connection import Scenario
 from operis.worker.daily_check import check_and_enqueue
+from operis.worker.investigation import refuse_real_ai, run_investigation
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +44,18 @@ def add_tasks(app: App, scenario: Scenario) -> None:
             # 라이브러리가 남기는 오류에는 어느 DB인지가 없다.
             logger.error("%s의 매일 점검을 끝내지 못함", scenario)
             raise
+
+    @app.task(name=INVESTIGATION_TASK, queue="ai", pass_context=True)
+    def investigation(context: JobContext, **values: JsonValue) -> None:
+        job_id = context.job.id
+        assert job_id is not None
+        request = InvestigationRequest.model_validate_json(json.dumps(values))
+        with operis_session(scenario) as session:
+            investigation_id = run_investigation(
+                session, scenario, request, job_id=job_id, queued_at=queued_at(session, job_id)
+            )
+        # 마케터가 부탁한 말은 남기지 않는다.
+        logger.info("%s %s의 조사 %s번을 마침", scenario, request.target_date, investigation_id)
 
     if _daily_check_enabled():
         # 한국 시간 오전 7시. 두 worker가 모두 넣으려 해도 DB가 같은 시각의 작업을 하나만 받는다.
@@ -100,6 +117,10 @@ def _hide_job_values(record: logging.LogRecord) -> bool:
 
 
 def main(queue: QueueName) -> None:
+    if queue == "ai":
+        # 켠 뒤에 거절하면 기다리던 조사가 모두 실패로 끝난다.
+        refuse_real_ai()
+
     async def run() -> None:
         task = asyncio.current_task()
         assert task is not None

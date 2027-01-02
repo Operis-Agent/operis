@@ -6,6 +6,8 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic",
     "fastapi",
+    "google-genai",
+    "httpx2",
     "jsonschema",
     "langchain-google-genai>=4.6.1",
     "langgraph",
