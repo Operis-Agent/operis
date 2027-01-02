@@ -101,6 +101,18 @@ def test_record_without_rows_stops(tmp_path: Path) -> None:
         read_confirmations(write_record(tmp_path))
 
 
+def test_table_without_header_stops(tmp_path: Path) -> None:
+    path = write_record(tmp_path, {})
+    document = docx.Document(str(path))
+    table = document.add_table(rows=1, cols=len(ROW))
+    for cell, value in zip(table.rows[0].cells, ROW.values(), strict=True):
+        cell.text = value
+    document.save(str(path))
+
+    with pytest.raises(ValueError, match="머리줄"):
+        read_confirmations(path)
+
+
 @pytest.fixture
 def opened(session: Session, monkeypatch: pytest.MonkeyPatch) -> list[Scenario]:
     """상황별 DB 대신 되돌릴 수 있는 DB 하나를 준다. 연 상황을 차례로 적는다."""

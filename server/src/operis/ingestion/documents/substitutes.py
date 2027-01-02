@@ -52,6 +52,8 @@ def load_confirmations(path: Path) -> int:
 def read_confirmations(path: Path) -> list[dict[str, Any]]:
     """한 줄이라도 읽지 못하면 멈춘다. 빠뜨리면 MD가 아니라고 한 상품을 권하게 된다."""
     tables = [block for block in extract_blocks(path) if not isinstance(block, str)]
+    if any(table[0][0].startswith("SUB-") for table in tables):
+        raise ValueError(f"머리줄 없이 이어진 표가 있다: {path.name}")
     rows = [
         dict(zip(table[0], row, strict=True))
         for table in tables
