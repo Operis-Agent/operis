@@ -13,8 +13,8 @@ from operis.contracts.investigation_result import (
     Text,
 )
 
-# stopped_early는 코드만 적는다. AI가 고르면 자료를 보지 않고 미확인으로 넘길 수 있다.
-AiReason = Literal["query_failed", "missing", "low_count", "permission_denied", "query_limit"]
+# stopped_early와 query_limit은 코드만 적는다. AI가 고르면 자료를 보지 않고 미확인으로 넘길 수 있다.
+AiReason = Literal["query_failed", "missing", "low_count", "permission_denied"]
 
 
 class _Answer(BaseModel):

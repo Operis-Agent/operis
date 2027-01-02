@@ -220,7 +220,9 @@ class _Steps:
     def write_result(self, state: State) -> dict[str, Any]:
         # 네 후보는 볼 수 있는 도구가 있다. 이유 없는 미확인은 도구가 없는 후보만 쓸 수 있다.
         hypotheses = [
-            _not_judged(each.hypothesis_code, each.label, each.expected, _spent(state))
+            _not_judged(each.hypothesis_code, each.label, each.expected, _spent(state)).model_copy(
+                update={"confirmed_issues": each.confirmed_issues}
+            )
             if each.hypothesis_code in _KNOWN
             and each.status == "unverified"
             and each.unverified_reason is None

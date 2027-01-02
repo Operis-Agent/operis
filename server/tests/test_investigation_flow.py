@@ -207,12 +207,13 @@ def test_everything_explained_at_the_last_query_is_explained(
     assert saved.result is not None and saved.result.stop_reason == "explained"
 
 
-def test_ai_cannot_say_it_stopped_early(
-    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize("reason", ["stopped_early", "query_limit"])
+def test_ai_cannot_write_reasons_only_code_knows(
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
     with change_answers(tmp_path, monkeypatch) as answers:
         judged = steps_of(answers, "judge")[0]["answer"]["hypotheses"]
-        judged[1]["unverified_reason"] = "stopped_early"
+        judged[1]["unverified_reason"] = reason
     with pytest.raises(WrongFormat, match="unverified_reason"):
         run_investigation(checked, "offset", REQUEST)
 
@@ -292,6 +293,21 @@ def test_answering_instead_of_choosing_ends_the_search(
     }
     (stockout,) = [each for each in saved.result.hypotheses if each.hypothesis_code == "stockout"]
     assert stockout.evidence.note == "조사가 일찍 멈춰 확인하지 못했습니다."
+
+
+def test_confirmed_issue_of_an_unverified_hypothesis_is_kept(
+    checked: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    issue = {"issue_type": "stockout", "product_code": "PRD-00163", "refs": []}
+    with change_answers(tmp_path, monkeypatch) as answers:
+        last = steps_of(answers, "judge")[-1]["answer"]["hypotheses"]
+        (stockout,) = [each for each in last if each["hypothesis_code"] == "stockout"]
+        stockout |= {"status": "unverified", "unverified_reason": None, "confirmed_issues": [issue]}
+    result = run(checked).result
+    assert result is not None and result.suggested_action == "request_check"
+    (saved,) = [each for each in result.hypotheses if each.hypothesis_code == "stockout"]
+    assert saved.unverified_reason == "stopped_early"
+    assert [each.model_dump() for each in saved.confirmed_issues] == [issue]
 
 
 def test_new_hypothesis_without_a_tool_keeps_no_reason(
