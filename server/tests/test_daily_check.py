@@ -44,6 +44,8 @@ def connection(db_url: str, request: pytest.FixtureRequest) -> Iterator[Connecti
     with engine.connect() as connection:
         # 먼저 시작해 두지 않으면 세션의 commit이 DB에 정말로 저장된다.
         outer = connection.begin()
+        # begin()은 첫 SQL 때 DB에 전해진다. 그 전에 conn.transaction()을 쓰면 정말로 저장된다.
+        connection.exec_driver_sql("select 1")
         yield connection
         outer.rollback()
 

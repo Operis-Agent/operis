@@ -79,13 +79,15 @@ class ApprovedRule:
     allocation_a_bps: int
     ratio_p_threshold: float
     alert_streak_days: int
+    required_n_per_group: int | None  # 계산하지 못했으면 None
+    min_lift_amount: int
 
 
 def approved_rules(conn: psycopg.Connection) -> list[ApprovedRule]:
-    """기준 시각에 승인돼 있는 실험과 승인할 때 정한 점검 기준."""
+    """기준 시각에 승인돼 있는 실험과 승인할 때 정한 점검과 권장의 기준."""
     rows = conn.execute("""
         select experiment_id, allocation_a_bps, (srm_rule ->> 'p_threshold')::float8,
-               alert_streak_days
+               alert_streak_days, required_n_per_group, min_lift_amount
         from experiment.approved_versions
         order by experiment_id
     """).fetchall()
