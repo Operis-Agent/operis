@@ -9,6 +9,7 @@ from typing import get_args
 
 from procrastinate import App
 
+from operis.data_access.documents.embed import load_model
 from operis.data_access.operis_db.orm import operis_session
 from operis.data_access.operis_db.queue import QueueName, queue_app
 from operis.data_access.operis_db.retention import purge_expired
@@ -100,6 +101,9 @@ def _hide_job_values(record: logging.LogRecord) -> bool:
 
 
 def main(queue: QueueName) -> None:
+    if queue == "ai":
+        load_model()
+
     async def run() -> None:
         task = asyncio.current_task()
         assert task is not None

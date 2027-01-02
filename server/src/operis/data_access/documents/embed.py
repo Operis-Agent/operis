@@ -16,6 +16,16 @@ def embed(texts: list[str]) -> list[list[float]]:
     return _model().encode(texts, batch_size=8, show_progress_bar=True).tolist()
 
 
+def embed_questions(texts: list[str]) -> list[list[float]]:
+    """찾을 말의 벡터. 이 모델은 찾을 말 앞에만 정해진 글을 붙여야 문서와 견줄 수 있다."""
+    return _model().encode(texts, prompt_name="query", show_progress_bar=False).tolist()
+
+
+def load_model() -> None:
+    """모델을 미리 불러온다. 20초쯤 걸려, 그대로 두면 처음 묻는 사람이 기다린다."""
+    _model()
+
+
 @lru_cache
 def _model() -> "SentenceTransformer":
     """처음 쓰는 컴퓨터에서는 모델(2.3GB)을 내려받는다."""

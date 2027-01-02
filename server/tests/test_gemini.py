@@ -17,6 +17,7 @@ from operis.agent.llm.schema import TOOL_PARAMS, WrongFormat, read_answer, schem
 from operis.contracts.llm_call import LlmRequest, LlmResponse
 from operis.contracts.run_log import CallRecord
 from operis.data_access.tools import (
+    documents,
     other_promotions,
     price_changes,
     product_sales,
@@ -351,6 +352,7 @@ def test_tool_params_match_the_tools() -> None:
         "stock": stock._ALLOWED,
         "price_changes": price_changes._ALLOWED,
         "other_promotions": other_promotions._ALLOWED,
+        "company_documents": documents._ALLOWED,
         "past_cases": (),
     }
     params: dict[str, Any] = TOOL_PARAMS
