@@ -35,7 +35,13 @@ npm install
 npm run dev
 ```
 
-worker는 queue 라이브러리를 정한 뒤 연결한다. 지금 실행하면 안내 문구만 나오고 끝난다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 점검과 조사를 만들기 전이라 아직 처리할 작업은 없다.
+
+```bash
+cd server
+uv run --env-file .env python -m operis.worker check   # 점검 worker
+uv run --env-file .env python -m operis.worker ai      # AI worker
+```
 
 ## 시연 DB
 
@@ -71,7 +77,7 @@ uv sync
 uv run --env-file .env alembic upgrade head
 ```
 
-- 구조를 바꿀 때는 `uv run alembic revision --rev-id 0002 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
+- 구조를 바꿀 때는 `uv run alembic revision --rev-id 0004 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
 
 - 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
 - 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.
