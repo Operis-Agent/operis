@@ -1,7 +1,7 @@
 """계약 3의 가짜 결과. '자기잠식 의심'의 1.27 점검을 조사한 것이다.
 
 조회 결과는 계약 1의 가짜 결과를 그대로 쓴다. 판정은 docs/investigation/flow.md 7절과 같고,
-번호, 시각, 문장은 [예시]다.
+번호, 시각, 문장은 [예시]다. 줄어든 결제액 나누기와 과거 사례는 넣지 않아 실제 조사보다 짧다.
 """
 
 from datetime import datetime, timedelta
@@ -81,7 +81,12 @@ EXPOSURE_DROP = Hypothesis(
     status="kept",
     unverified_reason=None,
     evidence=Evidence(
-        refs=[_HOME_BANNER, Ref(query_no=3, row_key="PRD-00163")],
+        # 합친 줄과 줄어든 상품 줄을 모두 넣는다(flow.md 3절).
+        refs=[
+            Ref(query_no=3, row_key=row.row_key)
+            for row in PRODUCT_VIEWS_HOME_BANNER.rows
+            if row.verdict == "decreased"
+        ],
         note="홈 배너 유입 A 0.021, B 0.213",
     ),
     counter_evidence=CounterEvidence(
@@ -151,7 +156,11 @@ RESULT = InvestigationResult(
         ),
     ],
     suggested_action="keep_watching",
-    open_questions=["1.25 13:00~16:30의 유입을 모름", "고객이 구매를 바꾼 이유를 모름"],
+    open_questions=[
+        "1.25 13:00~16:30의 유입을 모름",
+        "고객이 구매를 바꾼 이유를 모름",
+        "나머지 비행사 상품이 줄어든 이유를 모름",
+    ],
     confidential_docs=[],
 )
 

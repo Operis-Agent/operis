@@ -43,7 +43,12 @@ HYPOTHESIS: dict[str, Any] = {
 
 
 def test_hypothesis_is_the_documented_shape() -> None:
-    assert EXPOSURE_DROP.model_dump(mode="json") == HYPOTHESIS
+    # 예시는 상품 줄을 하나만 적었다.
+    evidence = EXPOSURE_DROP.evidence
+    shorter = EXPOSURE_DROP.model_copy(
+        update={"evidence": evidence.model_copy(update={"refs": evidence.refs[:2]})}
+    )
+    assert shorter.model_dump(mode="json") == HYPOTHESIS
 
 
 def test_fake_survives_json_and_points_to_real_rows() -> None:

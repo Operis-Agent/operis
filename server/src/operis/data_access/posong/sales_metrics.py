@@ -37,6 +37,19 @@ order by 1, g.arm
 """
 )
 
+_RECORDS = """
+select exists (
+           select from experiment.asof_sales_day_coverage
+           where sales_date = %(day)s and is_closed
+       ),
+       coalesce((
+           select bool_and(status = 'complete')
+           from experiment.collection_day_coverage
+           where experiment_id = %(experiment_id)s and coverage_date = %(day)s
+             and stream = 'assignment' and checked_at <= experiment.clock()
+       ), false)
+"""
+
 # 고객마다 먼저 더한 뒤 제곱한다. 사지 않은 고객은 0원으로 들어간다.
 # net_amount는 부를 때마다 환불을 다시 찾으므로, 전체는 따로 더하지 않고 두 합을 더한다.
 _GROUP_SUMS = """
@@ -99,6 +112,18 @@ def sales_days(conn: psycopg.Connection, experiment_id: int) -> list[ExperimentD
         # 한 그룹만 빠져도 그날의 결제액은 두 그룹에서 모두 뺀다.
         days.append(ExperimentDay(day, closed, not gaps, gaps))
     return days
+
+
+def missing_records(
+    conn: psycopg.Connection, experiment_id: int, day: date
+) -> list[Literal["orders", "assignments"]]:
+    """합계에서 뺀 날(excluded_dates)에 주문과 배정 가운데 무엇이 빠졌는지."""
+    row = conn.execute(_RECORDS, {"experiment_id": experiment_id, "day": day}).fetchone()
+    assert row is not None
+    orders_closed, assignments_complete = row
+    if orders_closed:
+        return ["assignments"]
+    return ["orders"] if assignments_complete else ["orders", "assignments"]
 
 
 def sales_metrics(conn: psycopg.Connection, experiment_id: int, day: date) -> SalesMetrics:
