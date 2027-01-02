@@ -35,12 +35,18 @@ npm install
 npm run dev
 ```
 
-worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 점검과 조사를 만들기 전이라 아직 처리할 작업은 없다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker는 아직 켜지 않는다. 켜면 점검이 넣은 조사가 실패로 끝난다.
 
 ```bash
 cd server
 uv run --env-file .env python -m operis.worker check   # 점검 worker
 uv run --env-file .env python -m operis.worker ai      # AI worker
+```
+
+`.env`에 `DAILY_CHECK_ENABLED=true`를 적으면 점검 worker가 매일 오전 7시에 점검하고, 보관 기간이 지난 고객별 기록을 지운다. 적지 않으면 꺼져 있다. 기준 시각이 없는 DB의 점검은 실패하고 로그에 남는다. 점검만 바로 한 번 돌리려면 아래 명령을 쓴다.
+
+```bash
+uv run --env-file .env python -m operis.worker.daily_check offset
 ```
 
 ## 시연 DB
@@ -78,6 +84,16 @@ uv run --env-file .env alembic upgrade head
 ```
 
 - 구조를 바꿀 때는 `uv run alembic revision --rev-id 0006 -m "짧은 영어 이름"`으로 변경 파일을 만든다. 번호는 마지막 파일의 다음 것으로 쓴다. 파일은 `server/src/operis/data_access/operis_db/migrations/versions/`에 생긴다.
+
+문서 검색을 쓸 때만 사내 문서를 넣는다. 문서는 저장소에 없고 팀에서 받는다. 다른 기능은 넣지 않아도 돌아간다.
+
+```bash
+cd server
+uv run --env-file .env python -m operis.ingestion.documents.load "문서폴더"
+```
+
+- 처음 한 번은 모델(2.3GB)을 내려받고, GPU가 없는 노트북에서 35분쯤 걸린다. 그다음부터는 바뀐 글만 새로 계산한다.
+- 전에 넣은 조각을 모두 지우고 새로 넣으므로 폴더에는 넣을 문서가 다 있어야 한다. 다섯 개 DB가 모두 켜져 있어야 한다.
 
 - 컴퓨터를 껐다 켜면 `docker start operis-pg`로 다시 켠다.
 - 처음 상태로 되돌리려면 `docker rm -f operis-pg`와 `docker volume rm operis-pgdata`로 지우고 1번부터 다시 한다.
