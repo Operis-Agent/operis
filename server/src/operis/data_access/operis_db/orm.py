@@ -8,7 +8,18 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Any, get_args
 
-from sqlalchemy import BigInteger, Connection, DateTime, Engine, MetaData, Text, create_engine, text
+from sqlalchemy import (
+    BigInteger,
+    Connection,
+    DateTime,
+    Dialect,
+    Engine,
+    MetaData,
+    Text,
+    TypeDecorator,
+    create_engine,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.engine import make_url
 from sqlalchemy.event import listen
@@ -17,17 +28,46 @@ from sqlalchemy.orm import DeclarativeBase, Session, SessionTransaction
 from operis.data_access.posong.connection import Scenario
 
 
+def storable(value: Any) -> Any:
+    """DB가 받지 않는 글자(NUL, 짝이 없는 surrogate)를 바꿔 저장이 실패하지 않게 한다."""
+    match value:
+        case str():
+            return value.replace("\0", "").encode(errors="replace").decode()
+        case list():
+            return [storable(each) for each in value]
+        case dict():
+            return {storable(key): storable(each) for key, each in value.items()}
+        case _:
+            return value
+
+
+class CleanText(TypeDecorator[str]):
+    impl = Text
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        return storable(value)
+
+
+class CleanJson(TypeDecorator[Any]):
+    # 파이썬의 None은 JSON의 null이 아니라 빈 칸으로 저장한다.
+    impl = JSONB(none_as_null=True)
+    cache_ok = True
+
+    def process_bind_param(self, value: Any, dialect: Dialect) -> Any:
+        return storable(value)
+
+
 class Base(DeclarativeBase):
     """테이블의 구조는 Alembic 변경 파일이 정한다. 여기서 테이블을 만들지 않는다."""
 
     metadata = MetaData(schema="experiment")
     type_annotation_map = {
         int: BigInteger,
-        str: Text,
+        str: CleanText,
         datetime: DateTime(timezone=True),
-        # 파이썬의 None은 JSON의 null이 아니라 빈 칸으로 저장한다.
-        dict[str, Any]: JSONB(none_as_null=True),
-        list[Any]: JSONB(none_as_null=True),
+        dict[str, Any]: CleanJson,
+        list[Any]: CleanJson,
     }
 
 
