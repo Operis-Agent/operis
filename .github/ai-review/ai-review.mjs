@@ -138,11 +138,10 @@ export function render(result, { sha, runs, releases, repo, runUrl }) {
 - **고치는 방법:** ${f.fix || "적지 않음"}`;
   const head = `<!-- ai-review ${JSON.stringify({ sha, runs })} -->`;
   const where = `커밋 ${sha.slice(0, 7)} · [실행 기록](${runUrl})`;
-  const observing = "지금은 관찰 기간이라 이 결과가 병합을 막지 않습니다.";
   if (result.kind !== "reviewed") {
     const how = "실행 기록에서 **Re-run all jobs**를 누르면 다시 리뷰합니다. 자세한 방법은 `README.md`의 'AI 리뷰'에 있습니다.";
     return withReleases(
-      [head, "## AI 리뷰: 끝내지 못함", clean(result.reason), how, observing, where].join("\n\n") + "\n",
+      [head, "## AI 리뷰: 끝내지 못함", clean(result.reason), how, where].join("\n\n") + "\n",
       releases,
     );
   }
@@ -157,7 +156,7 @@ export function render(result, { sha, runs, releases, repo, runUrl }) {
       "P0와 P1은 고쳐서 올리면 다시 리뷰합니다. 틀린 지적이면 작성자가 아닌 팀원이 `/ai-review-ok 이유`를 댓글로 남깁니다.",
     );
   }
-  return withReleases([...parts, observing, where].join("\n\n") + "\n", releases);
+  return withReleases([...parts, where].join("\n\n") + "\n", releases);
 }
 
 export function checkRelease({ body, login, author, permission, sha }) {
