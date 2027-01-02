@@ -27,7 +27,7 @@ web/                      화면 (Next.js)
 # API: http://localhost:8000/api/health
 cd server
 uv sync
-uv run uvicorn operis.api.main:app --reload
+uv run --env-file .env uvicorn operis.api.main:app --reload   # 아래 '시연 DB'를 준비한 뒤에 켠다
 
 # 화면: http://localhost:3000 (/api 요청은 위 API로 넘어간다)
 cd web
@@ -35,7 +35,7 @@ npm install
 npm run dev
 ```
 
-worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 조사를 만들기 전이라 AI worker는 아직 켜지 않는다. 켜면 점검이 넣은 조사가 실패로 끝난다.
+worker는 아래 '시연 DB'를 준비하고 `alembic upgrade head`까지 실행한 뒤 켠다. 하나가 상황별 DB 다섯 개를 모두 지켜보므로 다섯 개가 다 있어야 한다. 답변 검사를 붙이기 전이라 AI worker는 `LLM_FAKE_ANSWERS`에 가짜 답 파일을 적어야 켜진다. 점검이 넣은 모든 날의 조사에 그 답을 쓰므로 시연에 쓸 DB에서는 켜지 않는다.
 
 ```bash
 cd server
@@ -47,6 +47,12 @@ uv run --env-file .env python -m operis.worker ai      # AI worker
 
 ```bash
 uv run --env-file .env python -m operis.worker.daily_check offset
+```
+
+조사 하나는 worker 없이 돌릴 수 있다. 그날의 점검이 저장돼 있어야 한다. 답변 검사를 붙이기 전이라 가짜 AI 답으로만 돈다. 아래는 1월 27일의 가짜 답이다. 조회와 AI 호출의 기록은 지울 수 없으니 시연에 쓸 DB에서는 돌리지 않는다.
+
+```bash
+LLM_FAKE_ANSWERS=tests/fakes/investigation_offset_0127.json uv run --env-file .env python -m operis.worker.investigation offset 1 2027-01-27
 ```
 
 ## 시연 DB
