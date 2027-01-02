@@ -13,8 +13,8 @@ from typing import NamedTuple
 
 from pydantic import JsonValue
 
-from operis.contracts.answer_check import Sentence
 from operis.contracts.investigation_request import InvestigationReceipt
+from operis.contracts.investigation_result import Sentence
 from operis.contracts.tool_result import ToolResult
 
 Queries = dict[int, ToolResult | InvestigationReceipt]

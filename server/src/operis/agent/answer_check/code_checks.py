@@ -12,11 +12,10 @@ from operis.contracts.answer_check import (
     Failure,
     FixAction,
     RecordedReason,
-    Ref,
-    Sentence,
 )
 from operis.contracts.document_search import can_read
 from operis.contracts.investigation_request import InvestigationReceipt
+from operis.contracts.investigation_result import Ref, Sentence
 from operis.contracts.tool_result import ResultRow, ToolResult
 
 # 조회는 했는데 번호만 틀렸으면 다시 조회하지 않고 문장만 고치면 되므로 soften도 준다.

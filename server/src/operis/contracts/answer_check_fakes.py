@@ -4,9 +4,8 @@ from operis.contracts.answer_check import (
     AnswerCheckRequest,
     AnswerCheckResult,
     Failure,
-    Ref,
-    Sentence,
 )
+from operis.contracts.investigation_result import Ref, Sentence
 from operis.contracts.tool_result_fakes import PRODUCT_SALES_COMPARISON, PRODUCT_VIEWS_HOME_BANNER
 
 _SALES = Ref(query_no=PRODUCT_SALES_COMPARISON.query_no, row_key="total")
