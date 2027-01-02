@@ -3,7 +3,9 @@
 from operis.contracts.answer_check import (
     AnswerCheckRequest,
     AnswerCheckResult,
+    AnswerFixResult,
     Failure,
+    FailureRecord,
 )
 from operis.contracts.investigation_result import Ref, Sentence
 from operis.contracts.tool_result_fakes import PRODUCT_SALES_COMPARISON, PRODUCT_VIEWS_HOME_BANNER
@@ -81,3 +83,24 @@ CHECK_BLOCKED = AnswerCheckResult(
 
 # 검사하는 AI가 답하지 않았다. 통과가 아니므로 답을 보여주지 않는다
 NOT_CHECKED = AnswerCheckResult(result="not_checked", failures=None)
+
+# 가격 문장은 조회해 봐야 한다. 부른 쪽이 가격을 조회한 뒤 다시 부른다
+FIX_REQUERY = AnswerFixResult(result="requery", requery=[0])
+
+# 가격은 바뀐 적이 없어 그 문장을 뺐고, 남은 문장은 다시 한 검사를 통과했다
+FIX_DONE = AnswerFixResult(
+    result="fixed",
+    sentences=[None, _COMPETITOR],
+    records=[
+        FailureRecord(
+            run_id=1,
+            round=1,
+            sentence_index=0,
+            sentence_text="비교 니트 가격이 올라서 덜 팔렸습니다.",
+            check_name="no_evidence",
+            reason="붙인 근거가 없습니다.",
+            chosen_action="requery",
+            fixed_text=None,
+        )
+    ],
+)

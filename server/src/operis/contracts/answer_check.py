@@ -70,3 +70,43 @@ class AnswerCheckResult(_Contract):
         if len(set(found)) != len(found):
             raise ValueError("한 문장이 같은 검사에 두 번 걸렸다")
         return self
+
+
+class FailureRecord(_Contract):
+    """걸린 것 한 줄. 칸은 answer_check_failures와 같다(docs/infra-api/operis-database.md 3-2절)."""
+
+    run_id: int
+    round: Literal[1, 2]  # 1은 첫 검사, 2는 고친 뒤의 검사
+    sentence_index: int | None  # 2번째 검사에서도 처음 받은 답의 번호다
+    sentence_text: Text | None
+    check_name: CheckName
+    reason: Text
+    chosen_action: FixAction | None  # None은 코드가 뺐다
+    fixed_text: Text | None  # None은 뺐다
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if (self.sentence_index is None) != (self.sentence_text is None):
+            raise ValueError("문장의 번호와 글은 함께 비운다")
+        return self
+
+
+class AnswerFixResult(_Contract):
+    """고친 결과. fixed가 아니면 답을 보여 주지 않는다.
+
+    requery이면 부른 쪽이 그 문장들의 자료를 조회한 뒤 다시 부른다.
+    """
+
+    result: Literal["fixed", "requery", "blocked", "not_checked"]
+    # 받은 문장과 차례와 개수가 같다. 뺀 문장의 자리는 None이다.
+    sentences: list[Sentence | None] | None = None
+    requery: list[int] = Field(default_factory=list)
+    records: list[FailureRecord] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _check(self) -> Self:
+        if (self.result == "fixed") != (self.sentences is not None):
+            raise ValueError("sentences는 fixed일 때만, fixed면 반드시 적는다")
+        if (self.result == "requery") != bool(self.requery):
+            raise ValueError("requery에는 다시 조회할 문장이 한 개 이상 있다")
+        return self
