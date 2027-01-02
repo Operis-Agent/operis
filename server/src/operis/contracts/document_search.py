@@ -17,6 +17,23 @@ AskerRole = Literal["promo_marketer", "next_promo_owner", "marketing_lead"]
 MetricName = Literal["promo", "non_promo", "all"]
 ConditionField = Literal["slot_location", "product_category", "discount_rate", "season"]
 
+# 직무마다 볼 수 있는 대외비 자료(docs/common/security.md 1절). 문서 코드의 앞부분으로 적는다.
+# 품의서는 MK-, 캠페인 기획서는 CMP-, 과거 프로모션 기록은 REC-로 시작한다.
+_MARKETING_TEAM = ("POL-PROMO", "CMP", "MK", "REC")
+CONFIDENTIAL_DOCS: dict[AskerRole, tuple[str, ...]] = {
+    "promo_marketer": (*_MARKETING_TEAM, "TERMS"),
+    "next_promo_owner": (*_MARKETING_TEAM, "TERMS"),
+    "marketing_lead": _MARKETING_TEAM,
+}
+
+
+def can_read(asker_role: AskerRole | None, doc_code: str, security_level: str) -> bool:
+    """목록에 없는 대외비는 아무도 못 본다. 묻는 사람이 없으면 세 직무가 모두 볼 수 있어야 한다."""
+    if security_level == "일반":
+        return True
+    readable = [CONFIDENTIAL_DOCS[asker_role]] if asker_role else CONFIDENTIAL_DOCS.values()
+    return all(any(f"{doc_code}-".startswith(f"{name}-") for name in names) for names in readable)
+
 
 class CompanyDocument(_Contract):
     """조항 하나. 줄의 row_key는 조항 이름표 `문서 코드/판/조/항`이다."""
