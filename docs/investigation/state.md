@@ -102,7 +102,7 @@
 | 칸 | 필드 (`investigation_queries`의 칸) | 타입 | 뜻 | 값이 없을 때 |
 |---|---|---|---|---|
 | 순서 | `seq_no` | integer | 몇 번째 조회인지. 조회 번호와 같다. | 없을 수 없음 |
-| 도구와 조건 | `source`, `params` | string, object | [도구](../tools/tools.md) 2절의 이름과 조건 | 조건이 없으면 `{}` |
+| 도구와 조건 | `source`, `params` | string, object | [도구](../tools/tools.md) 2절의 이름과 조건. 도구가 조회하지 못했으면 잘못 넣은 값을 비우고 저장한다. 고객 번호가 있을 수 있어서다(P-72). [제안] 2027.01.02 | 조건이 없으면 `{}` |
 | 조회 기간 | `period_from`, `period_to` | datetime | 조건에 넣은 기간. 도구는 날짜로 받고 끝일도 넣어 센다. 저장할 때는 시작일 0시와 **끝일 다음 날 0시**를 넣고, 끝 시각은 기간에 들어가지 않는다. [예시] 1.21~1.27은 `2027-01-21T00:00:00+09:00`, `2027-01-28T00:00:00+09:00`. `experiment_versions.ends_at`과 같은 방법이다. `params`에는 도구에 넣은 날짜를 그대로 둔다. [제안] 2026.12.29 | 기간이 없는 도구는 `null` |
 | 고른 이유 | `selection_reason` | string | 왜 이 자료를 골랐는지 | 빈 문자열도 오류 |
 | 결과 | `result` | 계약 1 전체 | 도구가 돌려준 값 그대로. 답변 검사가 이 값과 숫자를 비교한다. | 없을 수 없음 |
@@ -189,7 +189,7 @@
 | 대응 방향 | `suggested_action`([조사 순서](flow.md) 5절의 네 가지), `suggested_action_text` | `null` | 없음 |
 | 멈춘 이유 | `stop_reason`: `explained`, `no_more_data`, `query_limit`, `failed` | 진행 중이면 `null` | 없음 |
 | 끝난 시각 | `finished_at` | 진행 중이면 `null` | 없음 |
-| 남은 의문 | `carryover` | `null` | 없음 |
+| 남은 의문 | `carryover`. 한 줄에 하나씩 적는다. [제안] 2027.01.02 | `null` | 없음 |
 | 원인 후보 | `investigation_hypotheses`의 `hypothesis_code`, `label`, `status`, `evidence` | 2절 | **새 칸** `expected`, `counter_evidence`, `confirmed_issues`, `unverified_reason`. `evidence`는 text라 `jsonb`로 바꾼다. |
 | 조회 | `investigation_queries` | 2절 | 없음. 도구가 걸린 시간(`duration_ms`)은 [실행 기록](../evaluation/run-log.md)이 부탁한다. |
 | 대안 상품 | `alternative_candidates`. 후보와 뺀 상품을 한 줄씩. 칸은 [대안 상품](../tools/alternative-products.md)의 '저장할 것'에 있다. [제안] | 줄이 없음. 찾아보지 않은 것인지, 맞는 상품이 없는 것인지는 `investigation_queries`로 가른다. | 없음 |
